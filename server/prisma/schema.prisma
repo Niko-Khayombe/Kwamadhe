@@ -89,6 +89,7 @@ model User {
   reviews               Review[]
   favorites             Favorite[]
   restaurantMemberships RestaurantMember[]
+  checkouts             Checkout[]
 
   @@index([email])
 }
@@ -216,12 +217,42 @@ model Address {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  orders Order[]
+  orders    Order[]
+  checkouts Checkout[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+model Checkout {
+  id             String  @id @default(uuid())
+  idempotencyKey String  @unique
+  subtotal       Decimal @db.Decimal(10, 2)
+  deliveryFee    Decimal @db.Decimal(10, 2)
+  tax            Decimal @db.Decimal(10, 2)
+  discount       Decimal @default(0) @db.Decimal(10, 2)
+  total          Decimal @db.Decimal(10, 2)
+  couponCode     String?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  addressId String
+  address   Address @relation(fields: [addressId], references: [id])
+
+  couponId String?
+  coupon   Coupon? @relation(fields: [couponId], references: [id], onDelete: SetNull)
+
+  orders  Order[]
+  payment Payment?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model Order {
@@ -247,6 +278,9 @@ model Order {
   couponId String?
   coupon   Coupon? @relation(fields: [couponId], references: [id])
 
+  checkoutId String?
+  checkout   Checkout? @relation(fields: [checkoutId], references: [id], onDelete: SetNull)
+
   items   OrderItem[]
   payment Payment?
 
@@ -256,6 +290,7 @@ model Order {
   @@index([userId])
   @@index([restaurantId])
   @@index([status])
+  @@index([checkoutId])
 }
 
 model OrderItem {
@@ -282,8 +317,11 @@ model Payment {
   providerRef String? // gateway transaction/reference id
   paidAt      DateTime?
 
-  orderId String @unique
-  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId String? @unique
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  checkoutId String?   @unique
+  checkout   Checkout? @relation(fields: [checkoutId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -324,7 +362,8 @@ model Coupon {
   isActive        Boolean      @default(true)
   expiresAt       DateTime?
 
-  orders Order[]
+  orders    Order[]
+  checkouts Checkout[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

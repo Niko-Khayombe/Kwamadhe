@@ -1,4 +1,10 @@
-import { IsUUID, IsString, MinLength, IsEnum, IsOptional } from 'class-validator';
+import {
+  IsUUID,
+  IsString,
+  MinLength,
+  IsEnum,
+  IsOptional,
+} from 'class-validator';
 import { PaymentStatus } from '@prisma/client';
 
 export class CreatePaymentDto {
@@ -14,8 +20,13 @@ export class CreatePaymentDto {
 // the browser — see PaymentsController.handleWebhook, which requires a valid
 // HMAC signature over the raw body before touching this.
 export class WebhookConfirmationDto {
+  @IsOptional()
   @IsUUID()
-  orderId: string;
+  orderId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  checkoutId?: string;
 
   @IsEnum(PaymentStatus)
   status: PaymentStatus;

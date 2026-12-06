@@ -9,6 +9,7 @@ import FoodDetailPage from '../pages/Food/FoodDetailPage';
 import FavoritesPage from '../pages/Favorites/FavoritesPage';
 import CartPage from '../pages/Cart/CartPage';
 import CheckoutPage from '../pages/Checkout/CheckoutPage';
+import CheckoutConfirmationPage from '../pages/Checkout/CheckoutConfirmationPage';
 import OrdersPage from '../pages/Orders/OrdersPage';
 import OrderDetailPage from '../pages/Orders/OrderDetailPage';
 import ProfilePage from '../pages/Profile/ProfilePage';
@@ -47,6 +48,7 @@ export default function AppRoutes() {
         {/* Requires a logged-in user */}
         <Route element={<ProtectedRoute />}>
           <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/checkouts/:id" element={<CheckoutConfirmationPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/profile" element={<ProfilePage />} />

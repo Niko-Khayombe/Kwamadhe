@@ -45,48 +45,82 @@ export default function CartPage() {
         </button>
       </div>
 
-      <ul className="mt-6 divide-y divide-neutral-200 dark:divide-neutral-800">
-        {cart.items.map((item) => (
-          <li key={item.id} className="flex items-center gap-4 py-4">
-            <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900">
-              {item.food.imageUrl && (
-                <img src={item.food.imageUrl} alt={item.food.name} className="h-full w-full object-cover" />
-              )}
+      <div className="mt-6 space-y-8">
+        {cart.restaurants.map((group) => (
+          <div key={group.restaurant.id}>
+            <div className="mb-3 flex items-center justify-between border-b border-neutral-200 pb-3 dark:border-neutral-800">
+              <h2 className="font-semibold">{group.restaurant.name}</h2>
+              <span className="text-xs text-neutral-500">
+                {group.items.length} {group.items.length === 1 ? 'item' : 'items'}
+              </span>
             </div>
 
-            <div className="flex-1">
-              <p className="font-medium">{item.food.name}</p>
-              <p className="text-sm text-neutral-500">KES {item.food.price.toLocaleString()}</p>
-            </div>
+            <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {group.items.map((item) => (
+                <li key={item.id} className="flex items-center gap-4 py-4">
+                  <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-neutral-100 dark:bg-neutral-900">
+                    {item.food.imageUrl && (
+                      <img src={item.food.imageUrl} alt={item.food.name} className="h-full w-full object-cover" />
+                    )}
+                  </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => updateItem.mutate({ itemId: item.id, quantity: Math.max(1, item.quantity - 1) })}
-                className="rounded-full border border-neutral-300 p-1 hover:border-primary-500 dark:border-neutral-700"
-                aria-label="Decrease quantity"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="w-6 text-center text-sm">{item.quantity}</span>
-              <button
-                onClick={() => updateItem.mutate({ itemId: item.id, quantity: item.quantity + 1 })}
-                className="rounded-full border border-neutral-300 p-1 hover:border-primary-500 dark:border-neutral-700"
-                aria-label="Increase quantity"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
+                  <div className="flex-1">
+                    <p className="font-medium">{item.food.name}</p>
+                    <p className="text-sm text-neutral-500">
+                      KES {item.food.price.toLocaleString()}
+                    </p>
+                  </div>
 
-            <button
-              onClick={() => removeItem.mutate(item.id)}
-              className="text-neutral-400 hover:text-red-600"
-              aria-label="Remove item"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </li>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => updateItem.mutate({ itemId: item.id, quantity: Math.max(1, item.quantity - 1) })}
+                      className="rounded-full border border-neutral-300 p-1 hover:border-primary-500 dark:border-neutral-700"
+                      aria-label="Decrease quantity"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-6 text-center text-sm">{item.quantity}</span>
+                    <button
+                      onClick={() => updateItem.mutate({ itemId: item.id, quantity: item.quantity + 1 })}
+                      className="rounded-full border border-neutral-300 p-1 hover:border-primary-500 dark:border-neutral-700"
+                      aria-label="Increase quantity"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={() => removeItem.mutate(item.id)}
+                    className="text-neutral-400 hover:text-red-600"
+                    aria-label="Remove item"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-3 space-y-1 rounded-lg bg-neutral-50 p-3 text-sm dark:bg-neutral-900">
+              <div className="flex justify-between text-neutral-500">
+                <span>Restaurant subtotal</span>
+                <span>KES {group.subtotal.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-neutral-500">
+                <span>Tax</span>
+                <span>KES {group.tax.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between text-neutral-500">
+                <span>Delivery fee</span>
+                <span>KES {group.deliveryFee.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-700">
+                <span>Restaurant total</span>
+                <span>KES {group.total.toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
         ))}
-      </ul>
+      </div>
 
       <div className="mt-6 space-y-2 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
         <div className="flex justify-between text-neutral-500">

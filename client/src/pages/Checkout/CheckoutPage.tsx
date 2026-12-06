@@ -1,12 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useCart } from '../../hooks/useCart';
 import { fetchAddresses, createAddress, type Address } from '../../services/addressService';
 import { validateCoupon } from '../../services/couponService';
-import { createOrder } from '../../services/orderService';
-import { createPayment } from '../../services/paymentService';
+import { createCheckout, type CreateCheckoutPayload } from '../../services/checkoutService';
 
 type Step = 'address' | 'summary' | 'payment';
 
@@ -54,24 +53,22 @@ export default function CheckoutPage() {
     },
   });
 
-  const orderMutation = useMutation({
-    mutationFn: async (payload: { addressId: string; couponCode?: string }) => {
-      const order = await createOrder(payload);
-      // A separate step per the spec's flow (Create Order → Create Payment) —
-      // the payment stays PENDING until the gateway's webhook confirms it.
-      await createPayment(order.id, paymentMethod);
-      return order;
-    },
-    onSuccess: (order) => {
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
+
+  const checkoutMutation = useMutation({
+    mutationFn: ({ payload, key }: { payload: CreateCheckoutPayload; key: string }) =>
+      createCheckout(payload, key),
+    onSuccess: (checkout) => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      navigate(`/orders/${order.id}`);
+      queryClient.invalidateQueries({ queryKey: ['checkouts'] });
+      navigate(`/checkouts/${checkout.id}`);
     },
     onError: (error) => {
       if (isAxiosError(error) && error.response?.data?.message) {
         setOrderError(error.response.data.message);
       } else {
-        setOrderError('Unable to place your order. Please try again.');
+        setOrderError('Unable to place your checkout. Please try again.');
       }
     },
   });
@@ -110,10 +107,28 @@ export default function CheckoutPage() {
 
   function handlePlaceOrder() {
     if (!selectedAddressId) return;
+
     setOrderError(null);
-    orderMutation.mutate({
+
+    const payload: CreateCheckoutPayload = {
       addressId: selectedAddressId,
       couponCode: appliedDiscount ? couponCode.trim() : undefined,
+      paymentMethod,
+    };
+
+    // Reuse the key for identical retries; generate a new one if checkout
+    // details change after a failed attempt.
+    const signature = JSON.stringify(payload);
+    if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
+      idempotencyRef.current = {
+        signature,
+        key: crypto.randomUUID(),
+      };
+    }
+
+    checkoutMutation.mutate({
+      payload,
+      key: idempotencyRef.current.key,
     });
   }
 
@@ -231,23 +246,50 @@ export default function CheckoutPage() {
 
       {step === 'summary' && (
         <div className="mt-6 space-y-4">
-          <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
-            {cart.items.map((item) => (
-              <li key={item.id} className="flex justify-between py-2">
-                <span>
-                  {item.quantity} × {item.food.name}
-                </span>
-                <span>KES {(item.food.price * item.quantity).toLocaleString()}</span>
-              </li>
+          <div className="space-y-5">
+            {cart.restaurants.map((group) => (
+              <div key={group.restaurant.id}>
+                <h2 className="mb-2 font-semibold">{group.restaurant.name}</h2>
+                <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
+                  {group.items.map((item) => (
+                    <li key={item.id} className="flex justify-between py-2">
+                      <span>{item.quantity} × {item.food.name}</span>
+                      <span>KES {(item.food.price * item.quantity).toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 space-y-1 rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900">
+                  <div className="flex justify-between text-neutral-500">
+                    <span>Restaurant subtotal</span>
+                    <span>KES {group.subtotal.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between text-neutral-500">
+                    <span>Tax</span>
+                    <span>KES {group.tax.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between text-neutral-500">
+                    <span>Delivery fee</span>
+                    <span>KES {group.deliveryFee.toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-700">
+                    <span>Restaurant total</span>
+                    <span>KES {group.total.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
             ))}
-          </ul>
+          </div>
 
           <div className="flex gap-2">
             <input
               placeholder="Coupon code"
               className="flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
               value={couponCode}
-              onChange={(e) => setCouponCode(e.target.value)}
+              onChange={(e) => {
+                setCouponCode(e.target.value);
+                setAppliedDiscount(null);
+                setCouponError(null);
+              }}
             />
             <button
               onClick={handleApplyCoupon}
@@ -319,7 +361,7 @@ export default function CheckoutPage() {
             ))}
           </div>
           <p className="text-xs text-neutral-400">
-            Placing your order creates it along with a pending payment record. Payment is only marked paid once the
+            Placing your checkout creates one payment for all restaurant orders. Payment is only marked paid once the
             gateway's webhook confirms it server-side — wire up real Stripe/M-Pesa credentials to complete that
             connection.
           </p>
@@ -328,10 +370,10 @@ export default function CheckoutPage() {
 
           <button
             onClick={handlePlaceOrder}
-            disabled={orderMutation.isPending}
+            disabled={checkoutMutation.isPending}
             className="w-full rounded-lg bg-primary-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {orderMutation.isPending ? 'Placing order…' : `Place order — KES ${total.toLocaleString()}`}
+            {checkoutMutation.isPending ? 'Placing checkout…' : `Place order — KES ${total.toLocaleString()}`}
           </button>
         </div>
       )}

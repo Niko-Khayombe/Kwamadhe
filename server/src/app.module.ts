@@ -22,6 +22,7 @@ import { FavoritesModule } from './favorites/favorites.module';
 import { AdminModule } from './admin/admin.module';
 import { ChatModule } from './chat/chat.module';
 import { RestaurantMembershipsModule } from './restaurant-memberships/restaurant-memberships.module';
+import { CheckoutsModule } from './checkouts/checkouts.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { RestaurantMembershipsModule } from './restaurant-memberships/restaurant
     AdminModule,
     ChatModule,
     RestaurantMembershipsModule,
+    CheckoutsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -1,9 +1,25 @@
 import { apiClient } from './apiClient';
 import type { ApiResponse, CartItem } from '../types';
 
+export interface CartRestaurantGroup {
+  restaurant: {
+    id: string;
+    name: string;
+    logoUrl?: string;
+    deliveryFee: number;
+    isOpen: boolean;
+  };
+  items: (CartItem & { food: CartItem['food'] & { restaurant: { id: string; name: string } } })[];
+  subtotal: number;
+  tax: number;
+  deliveryFee: number;
+  total: number;
+}
+
 export interface Cart {
   id: string;
   items: CartItem[];
+  restaurants: CartRestaurantGroup[];
   subtotal: number;
   tax: number;
   deliveryFee: number;
