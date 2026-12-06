@@ -1,8 +1,23 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+  Query,
+} from '@nestjs/common';
 import { RestaurantsService } from './restaurants.service';
-import { CreateRestaurantDto, UpdateRestaurantDto, RestaurantQueryDto } from './dto/restaurant.dto';
+import {
+  CreateRestaurantDto,
+  UpdateRestaurantDto,
+  RestaurantQueryDto,
+} from './dto/restaurant.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/jwt.strategy';
 
 @Controller('restaurants')
 export class RestaurantsController {
@@ -12,14 +27,22 @@ export class RestaurantsController {
   @Get()
   async findAll(@Query() query: RestaurantQueryDto) {
     const data = await this.restaurantsService.findAll(query);
-    return { success: true, message: 'Restaurants retrieved successfully', data };
+    return {
+      success: true,
+      message: 'Restaurants retrieved successfully',
+      data,
+    };
   }
 
   @Public()
   @Get(':id')
   async findOne(@Param('id') id: string) {
     const data = await this.restaurantsService.findOne(id);
-    return { success: true, message: 'Restaurant retrieved successfully', data };
+    return {
+      success: true,
+      message: 'Restaurant retrieved successfully',
+      data,
+    };
   }
 
   @Roles('ADMIN')
@@ -29,10 +52,13 @@ export class RestaurantsController {
     return { success: true, message: 'Restaurant created successfully', data };
   }
 
-  @Roles('ADMIN')
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateRestaurantDto) {
-    const data = await this.restaurantsService.update(id, dto);
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateRestaurantDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.restaurantsService.update(id, dto, user);
     return { success: true, message: 'Restaurant updated successfully', data };
   }
 

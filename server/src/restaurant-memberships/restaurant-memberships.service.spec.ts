@@ -80,9 +80,130 @@ describe('RestaurantMembershipsService', () => {
       },
     };
 
-    service = new RestaurantMembershipsService(
-      prisma as PrismaService,
+    service = new RestaurantMembershipsService(prisma as PrismaService);
+  });
+
+  describe('withPermission', () => {
+    it('executes the protected operation after successful authorization', async () => {
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
+      const operation = jest.fn().mockResolvedValue({ updated: true });
+
+      await expect(
+        service.withPermission(
+          owner,
+          restaurantId,
+          RestaurantPermission.MANAGE_MENU,
+          operation,
+        ),
+      ).resolves.toEqual({ updated: true });
+
+      expect(operation).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not execute the protected operation when permission is denied', async () => {
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
+      const operation = jest.fn().mockResolvedValue(undefined);
+
+      await expect(
+        service.withPermission(
+          manager,
+          restaurantId,
+          RestaurantPermission.MANAGE_MENU,
+          operation,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(operation).not.toHaveBeenCalled();
+    });
+
+    it('allows a platform administrator without a restaurant membership', async () => {
+      await expect(
+        service.withPermission(
+          admin,
+          restaurantId,
+          RestaurantPermission.MANAGE_MENU,
+          async () => undefined,
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(tx.restaurantMember.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('allows an active owner all restaurant permissions', async () => {
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
+
+      await expect(
+        service.withPermission(
+          owner,
+          restaurantId,
+          RestaurantPermission.MANAGE_MENU,
+          async () => undefined,
+        ),
+      ).resolves.toBeUndefined();
+    });
+
+    it('allows an active member with the requested permission', async () => {
+      tx.restaurantMember.findUnique.mockResolvedValue({
+        ...activeManagerMembership,
+        permissions: [RestaurantPermission.MANAGE_MENU],
+      });
+
+      await expect(
+        service.withPermission(
+          manager,
+          restaurantId,
+          RestaurantPermission.MANAGE_MENU,
+          async () => undefined,
+        ),
+      ).resolves.toBeUndefined();
+    });
+
+    it('rejects a member without the requested permission', async () => {
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
+
+      await expect(
+        service.withPermission(
+          manager,
+          restaurantId,
+          RestaurantPermission.MANAGE_MENU,
+          async () => undefined,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it.each([RestaurantMemberStatus.PENDING, RestaurantMemberStatus.SUSPENDED])(
+      'rejects a membership with status %s',
+      async (status) => {
+        tx.restaurantMember.findUnique.mockResolvedValue({
+          ...activeOwnerMembership,
+          status,
+        });
+
+        await expect(
+          service.withPermission(
+            owner,
+            restaurantId,
+            RestaurantPermission.MANAGE_MENU,
+            async () => undefined,
+          ),
+        ).rejects.toThrow(ForbiddenException);
+      },
     );
+
+    it('returns not found when the restaurant does not exist', async () => {
+      tx.$queryRaw.mockResolvedValue([]);
+
+      await expect(
+        service.withPermission(
+          owner,
+          restaurantId,
+          RestaurantPermission.MANAGE_MENU,
+          async () => undefined,
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(tx.restaurantMember.findUnique).not.toHaveBeenCalled();
+    });
   });
 
   describe('assignOwner', () => {
@@ -99,10 +220,7 @@ describe('RestaurantMembershipsService', () => {
         permissions: [],
       });
 
-      const result = await service.assignOwner(
-        restaurantId,
-        'new-owner',
-      );
+      const result = await service.assignOwner(restaurantId, 'new-owner');
 
       expect(result.role).toBe(RestaurantMemberRole.OWNER);
       expect(result.status).toBe(RestaurantMemberStatus.ACTIVE);
@@ -117,9 +235,7 @@ describe('RestaurantMembershipsService', () => {
           }),
         }),
       );
-      expect(
-        tx.$queryRaw.mock.invocationCallOrder[0],
-      ).toBeLessThan(
+      expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
         tx.restaurantMember.create.mock.invocationCallOrder[0],
       );
     });
@@ -184,9 +300,9 @@ describe('RestaurantMembershipsService', () => {
       );
       prisma.restaurantMember.findMany.mockResolvedValue([]);
 
-      await expect(
-        service.listMembers(restaurantId, owner),
-      ).resolves.toEqual([]);
+      await expect(service.listMembers(restaurantId, owner)).resolves.toEqual(
+        [],
+      );
 
       expect(prisma.restaurantMember.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -201,9 +317,9 @@ describe('RestaurantMembershipsService', () => {
       );
       prisma.restaurantMember.findMany.mockResolvedValue([]);
 
-      await expect(
-        service.listMembers(restaurantId, manager),
-      ).resolves.toEqual([]);
+      await expect(service.listMembers(restaurantId, manager)).resolves.toEqual(
+        [],
+      );
     });
 
     it('rejects a staff member attempting to list members', async () => {
@@ -212,9 +328,9 @@ describe('RestaurantMembershipsService', () => {
         role: RestaurantMemberRole.STAFF,
       });
 
-      await expect(
-        service.listMembers(restaurantId, manager),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.listMembers(restaurantId, manager)).rejects.toThrow(
+        ForbiddenException,
+      );
 
       expect(prisma.restaurantMember.findMany).not.toHaveBeenCalled();
     });
@@ -225,9 +341,9 @@ describe('RestaurantMembershipsService', () => {
         status: RestaurantMemberStatus.PENDING,
       });
 
-      await expect(
-        service.listMembers(restaurantId, manager),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.listMembers(restaurantId, manager)).rejects.toThrow(
+        ForbiddenException,
+      );
 
       expect(prisma.restaurantMember.findMany).not.toHaveBeenCalled();
     });
@@ -238,9 +354,9 @@ describe('RestaurantMembershipsService', () => {
         status: RestaurantMemberStatus.SUSPENDED,
       });
 
-      await expect(
-        service.listMembers(restaurantId, manager),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.listMembers(restaurantId, manager)).rejects.toThrow(
+        ForbiddenException,
+      );
 
       expect(prisma.restaurantMember.findMany).not.toHaveBeenCalled();
     });
@@ -251,17 +367,17 @@ describe('RestaurantMembershipsService', () => {
         permissions: [],
       });
 
-      await expect(
-        service.listMembers(restaurantId, manager),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.listMembers(restaurantId, manager)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
 
     it('allows a platform admin to list members without a membership', async () => {
       prisma.restaurantMember.findMany.mockResolvedValue([]);
 
-      await expect(
-        service.listMembers(restaurantId, admin),
-      ).resolves.toEqual([]);
+      await expect(service.listMembers(restaurantId, admin)).resolves.toEqual(
+        [],
+      );
 
       expect(prisma.restaurantMember.findUnique).not.toHaveBeenCalled();
     });
@@ -269,9 +385,7 @@ describe('RestaurantMembershipsService', () => {
 
   describe('createMember', () => {
     it('allows an owner to create an active staff membership', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
       tx.user.findUnique.mockResolvedValue({ id: 'staff-1' });
       tx.restaurantMember.findUnique
         .mockResolvedValueOnce(activeOwnerMembership)
@@ -307,9 +421,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('allows a manager to create staff but not another manager', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeManagerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
 
       await expect(
         service.createMember(
@@ -327,9 +439,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('prevents a manager from granting permissions they do not possess', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeManagerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
 
       await expect(
         service.createMember(
@@ -411,9 +521,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('prevents STAFF from receiving MANAGE_STAFF', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
 
       await expect(
         service.createMember(
@@ -434,24 +542,15 @@ describe('RestaurantMembershipsService', () => {
   describe('updateMember', () => {
     it('rejects an empty update', async () => {
       await expect(
-        service.updateMember(
-          restaurantId,
-          'membership-staff',
-          {},
-          owner,
-        ),
+        service.updateMember(restaurantId, 'membership-staff', {}, owner),
       ).rejects.toThrow(BadRequestException);
 
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('prevents an owner membership from being modified', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
-      tx.restaurantMember.findFirst.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
+      tx.restaurantMember.findFirst.mockResolvedValue(activeOwnerMembership);
 
       await expect(
         service.updateMember(
@@ -484,9 +583,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('prevents an owner from modifying their own membership', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         ...activeOwnerMembership,
         role: RestaurantMemberRole.STAFF,
@@ -505,9 +602,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('prevents a manager from modifying their own membership', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeManagerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         ...activeManagerMembership,
         role: RestaurantMemberRole.STAFF,
@@ -526,9 +621,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('prevents a manager from granting permissions they do not possess on update', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeManagerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         id: 'staff-membership',
         userId: 'staff-1',
@@ -551,9 +644,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('returns not found when the member belongs to another restaurant', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue(null);
 
       await expect(
@@ -569,9 +660,7 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('prevents a manager from promoting staff to manager', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeManagerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         id: 'staff-membership',
         userId: 'staff-1',
@@ -596,9 +685,7 @@ describe('RestaurantMembershipsService', () => {
 
   describe('removeMember', () => {
     it('allows an owner to remove a staff membership within the restaurant', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         id: 'staff-membership',
         userId: 'staff-1',
@@ -612,11 +699,7 @@ describe('RestaurantMembershipsService', () => {
       });
 
       await expect(
-        service.removeMember(
-          restaurantId,
-          'staff-membership',
-          owner,
-        ),
+        service.removeMember(restaurantId, 'staff-membership', owner),
       ).resolves.toEqual({ id: 'staff-membership' });
 
       expect(tx.restaurantMember.findFirst).toHaveBeenCalledWith({
@@ -631,66 +714,46 @@ describe('RestaurantMembershipsService', () => {
     });
 
     it('prevents an owner from removing their own membership', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         ...activeOwnerMembership,
         role: RestaurantMemberRole.STAFF,
       });
 
       await expect(
-        service.removeMember(
-          restaurantId,
-          activeOwnerMembership.id,
-          owner,
-        ),
+        service.removeMember(restaurantId, activeOwnerMembership.id, owner),
       ).rejects.toThrow(ForbiddenException);
 
       expect(tx.restaurantMember.delete).not.toHaveBeenCalled();
     });
 
     it('prevents a manager from removing their own membership', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeManagerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         ...activeManagerMembership,
         role: RestaurantMemberRole.STAFF,
       });
 
       await expect(
-        service.removeMember(
-          restaurantId,
-          activeManagerMembership.id,
-          manager,
-        ),
+        service.removeMember(restaurantId, activeManagerMembership.id, manager),
       ).rejects.toThrow(ForbiddenException);
 
       expect(tx.restaurantMember.delete).not.toHaveBeenCalled();
     });
 
     it('returns not found when the member belongs to another restaurant', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeOwnerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeOwnerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.removeMember(
-          restaurantId,
-          'foreign-membership',
-          owner,
-        ),
+        service.removeMember(restaurantId, 'foreign-membership', owner),
       ).rejects.toThrow(NotFoundException);
 
       expect(tx.restaurantMember.delete).not.toHaveBeenCalled();
     });
 
     it('prevents a manager from removing another manager', async () => {
-      tx.restaurantMember.findUnique.mockResolvedValue(
-        activeManagerMembership,
-      );
+      tx.restaurantMember.findUnique.mockResolvedValue(activeManagerMembership);
       tx.restaurantMember.findFirst.mockResolvedValue({
         id: 'other-manager-membership',
         userId: 'other-manager',
@@ -701,11 +764,7 @@ describe('RestaurantMembershipsService', () => {
       });
 
       await expect(
-        service.removeMember(
-          restaurantId,
-          'other-manager-membership',
-          manager,
-        ),
+        service.removeMember(restaurantId, 'other-manager-membership', manager),
       ).rejects.toThrow(ForbiddenException);
 
       expect(tx.restaurantMember.delete).not.toHaveBeenCalled();

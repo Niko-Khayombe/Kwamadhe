@@ -1,8 +1,18 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+  Query,
+} from '@nestjs/common';
 import { FoodsService } from './foods.service';
 import { CreateFoodDto, UpdateFoodDto, FoodQueryDto } from './dto/food.dto';
 import { Public } from '../common/decorators/public.decorator';
-import { Roles } from '../common/decorators/roles.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/jwt.strategy';
 
 @Controller('foods')
 export class FoodsController {
@@ -22,25 +32,31 @@ export class FoodsController {
     return { success: true, message: 'Food retrieved successfully', data };
   }
 
-  // Only administrators may create, update, or delete food items (spec section 8).
-  @Roles('ADMIN')
   @Post()
-  async create(@Body() dto: CreateFoodDto) {
-    const data = await this.foodsService.create(dto);
+  async create(
+    @Body() dto: CreateFoodDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.foodsService.create(dto, user);
     return { success: true, message: 'Food created successfully', data };
   }
 
-  @Roles('ADMIN')
   @Patch(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateFoodDto) {
-    const data = await this.foodsService.update(id, dto);
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateFoodDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.foodsService.update(id, dto, user);
     return { success: true, message: 'Food updated successfully', data };
   }
 
-  @Roles('ADMIN')
   @Delete(':id')
-  async remove(@Param('id') id: string) {
-    const data = await this.foodsService.remove(id);
+  async remove(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.foodsService.remove(id, user);
     return { success: true, message: 'Food deleted successfully', data };
   }
 }

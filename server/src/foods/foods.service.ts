@@ -1,9 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, RestaurantPermission } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CreateFoodDto, UpdateFoodDto, FoodQueryDto } from './dto/food.dto';
 import { transformDecimals } from '../common/interceptors/decimal.interceptor';
+import { RestaurantMembershipsService } from '../restaurant-memberships/restaurant-memberships.service';
+import type { AuthenticatedUser } from '../auth/jwt.strategy';
 
 const LIST_CACHE_TTL_SECONDS = 60;
 
@@ -12,6 +14,7 @@ export class FoodsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly membershipsService: RestaurantMembershipsService,
   ) {}
 
   private buildOrderBy(sort?: string): Prisma.FoodOrderByWithRelationInput {
@@ -31,6 +34,10 @@ export class FoodsService {
     }
   }
 
+  private async invalidateRestaurantDetailCache(restaurantId: string) {
+    await this.redis.del(`restaurant:${restaurantId}`);
+  }
+
   async findAll(query: FoodQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
@@ -46,8 +53,20 @@ export class FoodsService {
       ...(query.search
         ? {
             OR: [
-              { name: { contains: query.search, mode: Prisma.QueryMode.insensitive } },
-              { restaurant: { name: { contains: query.search, mode: Prisma.QueryMode.insensitive } } },
+              {
+                name: {
+                  contains: query.search,
+                  mode: Prisma.QueryMode.insensitive,
+                },
+              },
+              {
+                restaurant: {
+                  name: {
+                    contains: query.search,
+                    mode: Prisma.QueryMode.insensitive,
+                  },
+                },
+              },
             ],
           }
         : {}),
@@ -61,7 +80,9 @@ export class FoodsService {
             },
           }
         : {}),
-      ...(query.minRating !== undefined ? { rating: { gte: query.minRating } } : {}),
+      ...(query.minRating !== undefined
+        ? { rating: { gte: query.minRating } }
+        : {}),
     };
 
     const [items, total] = await Promise.all([
@@ -70,13 +91,26 @@ export class FoodsService {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: this.buildOrderBy(query.sort),
-        include: { category: true, restaurant: { select: { id: true, name: true, deliveryFee: true } } },
+        include: {
+          category: true,
+          restaurant: { select: { id: true, name: true, deliveryFee: true } },
+        },
       }),
       this.prisma.food.count({ where }),
     ]);
 
-    const result = { items, total, page, limit, totalPages: Math.ceil(total / limit) };
-    await this.redis.set(cacheKey, JSON.stringify(transformDecimals(result)), LIST_CACHE_TTL_SECONDS);
+    const result = {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+    await this.redis.set(
+      cacheKey,
+      JSON.stringify(transformDecimals(result)),
+      LIST_CACHE_TTL_SECONDS,
+    );
     return result;
   }
 
@@ -91,25 +125,82 @@ export class FoodsService {
     return food;
   }
 
-  async create(dto: CreateFoodDto) {
-    return this.prisma.food.create({ data: dto });
+  async create(dto: CreateFoodDto, user: AuthenticatedUser) {
+    const created = await this.membershipsService.withPermission(
+      user,
+      dto.restaurantId,
+      RestaurantPermission.MANAGE_MENU,
+      (tx) => tx.food.create({ data: dto }),
+    );
+
+    await this.invalidateRestaurantDetailCache(dto.restaurantId);
+    return created;
   }
 
-  async update(id: string, dto: UpdateFoodDto) {
-    await this.ensureExists(id);
-    return this.prisma.food.update({ where: { id }, data: dto });
-  }
+  async update(id: string, dto: UpdateFoodDto, user: AuthenticatedUser) {
+    const food = await this.prisma.food.findUnique({
+      where: { id },
+      select: { id: true, restaurantId: true },
+    });
 
-  async remove(id: string) {
-    await this.ensureExists(id);
-    await this.prisma.food.delete({ where: { id } });
-    return { id };
-  }
-
-  private async ensureExists(id: string) {
-    const exists = await this.prisma.food.findUnique({ where: { id }, select: { id: true } });
-    if (!exists) {
+    if (!food) {
       throw new NotFoundException('Food not found');
     }
+
+    const updated = await this.membershipsService.withPermission(
+      user,
+      food.restaurantId,
+      RestaurantPermission.MANAGE_MENU,
+      async (tx) => {
+        const currentFood = await tx.food.findUnique({
+          where: { id },
+          select: { id: true, restaurantId: true },
+        });
+
+        if (!currentFood || currentFood.restaurantId !== food.restaurantId) {
+          throw new NotFoundException('Food not found');
+        }
+
+        return tx.food.update({
+          where: { id },
+          data: dto,
+        });
+      },
+    );
+
+    await this.invalidateRestaurantDetailCache(food.restaurantId);
+    return updated;
+  }
+
+  async remove(id: string, user: AuthenticatedUser) {
+    const food = await this.prisma.food.findUnique({
+      where: { id },
+      select: { id: true, restaurantId: true },
+    });
+
+    if (!food) {
+      throw new NotFoundException('Food not found');
+    }
+
+    await this.membershipsService.withPermission(
+      user,
+      food.restaurantId,
+      RestaurantPermission.MANAGE_MENU,
+      async (tx) => {
+        const currentFood = await tx.food.findUnique({
+          where: { id },
+          select: { id: true, restaurantId: true },
+        });
+
+        if (!currentFood || currentFood.restaurantId !== food.restaurantId) {
+          throw new NotFoundException('Food not found');
+        }
+
+        await tx.food.delete({ where: { id } });
+      },
+    );
+
+    await this.invalidateRestaurantDetailCache(food.restaurantId);
+    return { id };
   }
 }

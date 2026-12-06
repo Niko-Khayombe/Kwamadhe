@@ -27,6 +27,45 @@ export class RestaurantMembershipsService {
     return user.role === UserRole.ADMIN;
   }
 
+  async withPermission<T>(
+    user: AuthenticatedUser,
+    restaurantId: string,
+    permission: RestaurantPermission,
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockRestaurant(tx, restaurantId);
+
+      if (!this.isAdmin(user)) {
+        const membership = await tx.restaurantMember.findUnique({
+          where: {
+            userId_restaurantId: {
+              userId: user.id,
+              restaurantId,
+            },
+          },
+        });
+
+        if (
+          !membership ||
+          membership.status !== RestaurantMemberStatus.ACTIVE
+        ) {
+          throw new ForbiddenException('Active restaurant membership required');
+        }
+
+        const permissions = this.effectivePermissions(membership);
+
+        if (!permissions.includes(permission)) {
+          throw new ForbiddenException(
+            `You do not have permission to ${permission}`,
+          );
+        }
+      }
+
+      return operation(tx);
+    });
+  }
+
   private async lockRestaurant(
     tx: Prisma.TransactionClient,
     restaurantId: string,
@@ -58,13 +97,11 @@ export class RestaurantMembershipsService {
     });
   }
 
-  private effectivePermissions(
-    membership: {
-      role: RestaurantMemberRole;
-      status: RestaurantMemberStatus;
-      permissions: RestaurantPermission[];
-    },
-  ): RestaurantPermission[] {
+  private effectivePermissions(membership: {
+    role: RestaurantMemberRole;
+    status: RestaurantMemberStatus;
+    permissions: RestaurantPermission[];
+  }): RestaurantPermission[] {
     if (membership.status !== RestaurantMemberStatus.ACTIVE) {
       return [];
     }
@@ -177,21 +214,18 @@ export class RestaurantMembershipsService {
         });
 
         if (existingOwner) {
-          throw new ConflictException(
-            'This restaurant already has an owner',
-          );
+          throw new ConflictException('This restaurant already has an owner');
         }
 
-        const existingMembership =
-          await tx.restaurantMember.findUnique({
-            where: {
-              userId_restaurantId: {
-                userId,
-                restaurantId,
-              },
+        const existingMembership = await tx.restaurantMember.findUnique({
+          where: {
+            userId_restaurantId: {
+              userId,
+              restaurantId,
             },
-            select: { id: true },
-          });
+          },
+          select: { id: true },
+        });
 
         if (existingMembership) {
           throw new ConflictException(
@@ -224,10 +258,7 @@ export class RestaurantMembershipsService {
     }
   }
 
-  async listMembers(
-    restaurantId: string,
-    user: AuthenticatedUser,
-  ) {
+  async listMembers(restaurantId: string, user: AuthenticatedUser) {
     if (!this.isAdmin(user)) {
       const restaurant = await this.prisma.restaurant.findUnique({
         where: { id: restaurantId },
@@ -247,13 +278,8 @@ export class RestaurantMembershipsService {
         },
       });
 
-      if (
-        !membership ||
-        membership.status !== RestaurantMemberStatus.ACTIVE
-      ) {
-        throw new ForbiddenException(
-          'Active restaurant membership required',
-        );
+      if (!membership || membership.status !== RestaurantMemberStatus.ACTIVE) {
+        throw new ForbiddenException('Active restaurant membership required');
       }
 
       const permissions = this.effectivePermissions(membership);
@@ -333,9 +359,7 @@ export class RestaurantMembershipsService {
           actor.role === RestaurantMemberRole.MANAGER &&
           dto.role !== RestaurantMemberRole.STAFF
         ) {
-          throw new ForbiddenException(
-            'Managers can only add staff members',
-          );
+          throw new ForbiddenException('Managers can only add staff members');
         }
 
         const permissions = dto.permissions ?? [];
@@ -349,10 +373,7 @@ export class RestaurantMembershipsService {
           );
         }
 
-        this.assertCanGrantPermissions(
-          permissions,
-          actor.permissions,
-        );
+        this.assertCanGrantPermissions(permissions, actor.permissions);
 
         const targetUser = await tx.user.findUnique({
           where: { id: dto.userId },
@@ -444,9 +465,7 @@ export class RestaurantMembershipsService {
         }
 
         if (target.userId === user.id) {
-          throw new ForbiddenException(
-            'You cannot modify your own membership',
-          );
+          throw new ForbiddenException('You cannot modify your own membership');
         }
 
         if (
@@ -468,14 +487,11 @@ export class RestaurantMembershipsService {
         }
 
         const resultingRole = dto.role ?? target.role;
-        const resultingPermissions =
-          dto.permissions ?? target.permissions;
+        const resultingPermissions = dto.permissions ?? target.permissions;
 
         if (
           resultingRole === RestaurantMemberRole.STAFF &&
-          resultingPermissions.includes(
-            RestaurantPermission.MANAGE_STAFF,
-          )
+          resultingPermissions.includes(RestaurantPermission.MANAGE_STAFF)
         ) {
           throw new BadRequestException(
             'STAFF members cannot have MANAGE_STAFF permission',
@@ -483,10 +499,7 @@ export class RestaurantMembershipsService {
         }
 
         if (dto.permissions !== undefined) {
-          this.assertCanGrantPermissions(
-            dto.permissions,
-            actor.permissions,
-          );
+          this.assertCanGrantPermissions(dto.permissions, actor.permissions);
         }
 
         return tx.restaurantMember.update({
@@ -548,9 +561,7 @@ export class RestaurantMembershipsService {
         }
 
         if (target.userId === user.id) {
-          throw new ForbiddenException(
-            'You cannot remove your own membership',
-          );
+          throw new ForbiddenException('You cannot remove your own membership');
         }
 
         if (
