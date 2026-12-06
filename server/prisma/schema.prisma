@@ -18,6 +18,26 @@ enum UserRole {
   ADMIN
 }
 
+enum RestaurantMemberRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum RestaurantMemberStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum RestaurantPermission {
+  MANAGE_RESTAURANT
+  MANAGE_MENU
+  MANAGE_ORDERS
+  MANAGE_STAFF
+  VIEW_ANALYTICS
+}
+
 enum OrderStatus {
   PENDING
   CONFIRMED
@@ -63,17 +83,18 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  addresses Address[]
-  cart      Cart?
-  orders    Order[]
-  reviews   Review[]
-  favorites Favorite[]
+  addresses             Address[]
+  cart                  Cart?
+  orders                Order[]
+  reviews               Review[]
+  favorites             Favorite[]
+  restaurantMemberships RestaurantMember[]
 
   @@index([email])
 }
 
 model Restaurant {
-  id              String   @id @default(uuid())
+  id              String  @id @default(uuid())
   name            String
   description     String
   logoUrl         String?
@@ -82,19 +103,39 @@ model Restaurant {
   cuisineType     String
   deliveryTimeMin Int
   deliveryTimeMax Int
-  deliveryFee     Decimal  @db.Decimal(10, 2)
-  rating          Decimal  @default(0) @db.Decimal(3, 2)
-  isOpen          Boolean  @default(true)
+  deliveryFee     Decimal @db.Decimal(10, 2)
+  rating          Decimal @default(0) @db.Decimal(3, 2)
+  isOpen          Boolean @default(true)
   openingHours    String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  foods     Food[]
-  orders    Order[]
-  favorites Favorite[]
+  foods       Food[]
+  orders      Order[]
+  favorites   Favorite[]
+  memberships RestaurantMember[]
 
   @@index([cuisineType])
+}
+
+model RestaurantMember {
+  id           String                 @id @default(uuid())
+  userId       String
+  restaurantId String
+  role         RestaurantMemberRole
+  status       RestaurantMemberStatus @default(PENDING)
+  permissions  RestaurantPermission[] @default([])
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, restaurantId])
+  @@index([restaurantId])
+  @@index([status])
+  @@index([role])
 }
 
 model Category {
@@ -162,15 +203,15 @@ model CartItem {
 }
 
 model Address {
-  id                  String  @id @default(uuid())
-  fullName            String
-  phone               String
-  county              String
-  city                String
-  street              String
-  buildingHouse       String?
+  id                   String  @id @default(uuid())
+  fullName             String
+  phone                String
+  county               String
+  city                 String
+  street               String
+  buildingHouse        String?
   deliveryInstructions String?
-  isDefault           Boolean @default(false)
+  isDefault            Boolean @default(false)
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -234,12 +275,12 @@ model OrderItem {
 }
 
 model Payment {
-  id            String        @id @default(uuid())
-  status        PaymentStatus @default(PENDING)
-  amount        Decimal       @db.Decimal(10, 2)
-  method        String // e.g. "STRIPE", "MPESA", "CARD"
-  providerRef   String? // gateway transaction/reference id
-  paidAt        DateTime?
+  id          String        @id @default(uuid())
+  status      PaymentStatus @default(PENDING)
+  amount      Decimal       @db.Decimal(10, 2)
+  method      String // e.g. "STRIPE", "MPESA", "CARD"
+  providerRef String? // gateway transaction/reference id
+  paidAt      DateTime?
 
   orderId String @unique
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -251,7 +292,7 @@ model Payment {
 }
 
 model Review {
-  id      String @id @default(uuid())
+  id      String  @id @default(uuid())
   rating  Int // 1-5
   comment String?
 
@@ -272,16 +313,16 @@ model Review {
 }
 
 model Coupon {
-  id               String       @id @default(uuid())
-  code             String       @unique
-  discountType     DiscountType
-  discountValue    Decimal      @db.Decimal(10, 2)
-  minimumOrder     Decimal?     @db.Decimal(10, 2)
-  maximumDiscount  Decimal?     @db.Decimal(10, 2)
-  usageLimit       Int?
-  timesUsed        Int          @default(0)
-  isActive         Boolean      @default(true)
-  expiresAt        DateTime?
+  id              String       @id @default(uuid())
+  code            String       @unique
+  discountType    DiscountType
+  discountValue   Decimal      @db.Decimal(10, 2)
+  minimumOrder    Decimal?     @db.Decimal(10, 2)
+  maximumDiscount Decimal?     @db.Decimal(10, 2)
+  usageLimit      Int?
+  timesUsed       Int          @default(0)
+  isActive        Boolean      @default(true)
+  expiresAt       DateTime?
 
   orders Order[]
 
