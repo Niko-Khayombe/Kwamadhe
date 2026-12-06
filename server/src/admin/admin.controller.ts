@@ -1,12 +1,34 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { Roles } from '../common/decorators/roles.decorator';
 import { OrderStatus } from '@prisma/client';
+import { RestaurantMembershipsService } from '../restaurant-memberships/restaurant-memberships.service';
+import { AssignOwnerDto } from '../restaurant-memberships/dto/assign-owner.dto';
 
 @Roles('ADMIN')
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly membershipsService: RestaurantMembershipsService,
+  ) {}
+
+  @Post('restaurants/:restaurantId/owner')
+  async assignRestaurantOwner(
+    @Param('restaurantId') restaurantId: string,
+    @Body() dto: AssignOwnerDto,
+  ) {
+    const data = await this.membershipsService.assignOwner(
+      restaurantId,
+      dto.userId,
+    );
+
+    return {
+      success: true,
+      message: 'Restaurant owner assigned successfully',
+      data,
+    };
+  }
 
   @Get('dashboard')
   async getDashboard() {
