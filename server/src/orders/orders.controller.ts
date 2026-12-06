@@ -1,4 +1,12 @@
-import { Controller, Get, Post, Patch, Param, Body, Headers } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Param,
+  Body,
+  Headers,
+} from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -26,20 +34,29 @@ export class OrdersController {
   }
 
   @Get(':id')
-  async findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  async findOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
     const data = await this.ordersService.findOne(user.id, user.role, id);
     return { success: true, message: 'Order retrieved successfully', data };
   }
 
   @Roles('ADMIN')
   @Patch(':id/status')
-  async updateStatus(@Param('id') id: string, @Body() dto: UpdateOrderStatusDto) {
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderStatusDto,
+  ) {
     const data = await this.ordersService.updateStatus(id, dto);
     return { success: true, message: 'Order status updated', data };
   }
 
   @Post(':id/cancel')
-  async cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  async cancel(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
     const data = await this.ordersService.cancel(user.id, id);
     return { success: true, message: 'Order cancelled', data };
   }
