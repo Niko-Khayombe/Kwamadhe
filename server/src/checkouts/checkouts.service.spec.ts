@@ -227,8 +227,8 @@ describe('CheckoutsService', () => {
     const expectedCheckout = {
       ...checkoutResult,
       subtotal: 400.5,
-      total: 531,
-      payment: { ...checkoutResult.payment, amount: 531 },
+      total: 532,
+      payment: { ...checkoutResult.payment, amount: 532 },
     };
     tx.checkout.findUniqueOrThrow.mockResolvedValue(expectedCheckout);
 
@@ -236,11 +236,43 @@ describe('CheckoutsService', () => {
 
     expect(result).toEqual(expectedCheckout);
     const orderData = tx.order.create.mock.calls.map(([args]) => args.data);
-    expect(orderData.map((order) => order.total)).toEqual([251, 280]);
+    expect(orderData.map((order) => order.total)).toEqual([251, 281]);
     expect(tx.payment.create).toHaveBeenCalledWith({
       data: {
         checkoutId: 'checkout-1',
-        amount: 531,
+        amount: 532,
+        method: 'MPESA',
+        status: 'PENDING',
+      },
+    });
+  });
+
+  it('rounds fractional M-Pesa order totals upward to a whole KES amount', async () => {
+    const fractionalCart = {
+      ...cart,
+      items: [
+        { ...cart.items[0], food: { ...cart.items[0].food, price: 100.01 } },
+        { ...cart.items[1], food: { ...cart.items[1].food, price: 200.01 } },
+      ],
+    };
+    tx.cart.findUnique.mockResolvedValue(fractionalCart);
+    const expectedCheckout = {
+      ...checkoutResult,
+      subtotal: 400.02,
+      total: 532,
+      payment: { ...checkoutResult.payment, amount: 532 },
+    };
+    tx.checkout.findUniqueOrThrow.mockResolvedValue(expectedCheckout);
+
+    const result = await service.create('user-1', dto, idempotencyKey);
+
+    expect(result).toEqual(expectedCheckout);
+    const orderData = tx.order.create.mock.calls.map(([args]) => args.data);
+    expect(orderData.map((order) => order.total)).toEqual([251, 281]);
+    expect(tx.payment.create).toHaveBeenCalledWith({
+      data: {
+        checkoutId: 'checkout-1',
+        amount: 532,
         method: 'MPESA',
         status: 'PENDING',
       },

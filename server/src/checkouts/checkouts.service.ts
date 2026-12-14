@@ -315,7 +315,7 @@ export class CheckoutsService {
                     group.taxCents +
                     group.deliveryFeeCents;
                   const roundedGroupTotal =
-                    Math.round(groupTotalBeforeRounding / 100) * 100;
+                    Math.ceil(groupTotalBeforeRounding / 100) * 100;
                   group.taxCents +=
                     roundedGroupTotal - groupTotalBeforeRounding;
                 }
