@@ -1,5 +1,5 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Heart, User, Menu, LogOut } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { ShoppingBag, Heart, UserRound, Menu, LogOut, UtensilsCrossed, X, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../hooks/useCart';
@@ -7,7 +7,6 @@ import { useCart } from '../../hooks/useCart';
 const navLinks = [
   { label: 'Home', to: '/' },
   { label: 'Restaurants', to: '/restaurants' },
-  { label: 'Categories', to: '/categories' },
 ];
 
 export default function Navbar() {
@@ -18,130 +17,60 @@ export default function Navbar() {
 
   async function handleLogout() {
     await logout();
+    setMobileOpen(false);
     navigate('/');
   }
 
+  const linkClass = ({ isActive }: { isActive: boolean }) =>
+    `rounded-full px-4 py-2 text-sm font-semibold transition ${isActive ? 'bg-[#f6ead9] text-[#91451f]' : 'text-[#62594e] hover:bg-[#f8f1e7] hover:text-[#91451f]'}`;
+
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/90 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/90">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-        <Link to="/" className="text-xl font-bold text-primary-600">
-          KwaMadhe
+    <header className="sticky top-0 z-40 border-b border-[#eee5d9] bg-[#fffdf9]/95 backdrop-blur-xl">
+      <div className="kw-shell flex h-[76px] items-center justify-between">
+        <Link to="/" className="flex items-center gap-3" aria-label="KwaMadhe home">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#713b24] text-[#f7d9a9] shadow-md shadow-[#713b24]/15">
+            <UtensilsCrossed size={21} strokeWidth={2.1} />
+          </span>
+          <span className="leading-none">
+            <span className="block font-serif text-[1.55rem] font-bold tracking-[-.055em] text-[#35271e]">KwaMadhe</span>
+            <span className="mt-1 block text-[9px] font-bold uppercase tracking-[.23em] text-[#a16a43]">Good food. Good mood.</span>
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
-          {navLinks.map((link) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className="text-sm font-medium text-neutral-600 hover:text-primary-600 dark:text-neutral-300"
-            >
-              {link.label}
-            </Link>
-          ))}
-          {user?.role === 'ADMIN' && (
-            <Link
-              to="/admin"
-              className="text-sm font-medium text-neutral-600 hover:text-primary-600 dark:text-neutral-300"
-            >
-              Admin
-            </Link>
-          )}
+        <nav className="hidden items-center gap-1 md:flex">
+          {navLinks.map((link) => <NavLink key={link.to} to={link.to} end={link.to === '/'} className={linkClass}>{link.label}</NavLink>)}
+          {user?.role === 'ADMIN' && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
         </nav>
 
-        <div className="flex items-center gap-4">
-          <Link to="/favorites" aria-label="Favorites" className="hidden md:block">
-            <Heart className="h-5 w-5 text-neutral-600 hover:text-primary-600 dark:text-neutral-300" />
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link to="/favorites" aria-label="Favorites" className="hidden h-10 w-10 items-center justify-center rounded-full text-[#685c50] transition hover:bg-[#f8f1e7] hover:text-[#a94f1c] sm:flex">
+            <Heart size={19} />
           </Link>
-          <Link to="/cart" aria-label="Cart" className="relative">
-            <ShoppingCart className="h-5 w-5 text-neutral-600 hover:text-primary-600 dark:text-neutral-300" />
-            {itemCount > 0 && (
-              <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
-                {itemCount}
-              </span>
-            )}
+          <Link to="/cart" aria-label="Shopping cart" className="relative flex h-10 w-10 items-center justify-center rounded-full bg-[#f7eee2] text-[#713b24] transition hover:bg-[#f0dfc9]">
+            <ShoppingBag size={19} />
+            {itemCount > 0 && <span className="absolute -right-1 -top-1 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-[#fffdf9] bg-[#b65b2c] px-1 text-[10px] font-bold text-white">{itemCount}</span>}
           </Link>
-
           {user ? (
-            <div className="hidden items-center gap-3 md:flex">
-              <Link to="/profile" className="flex items-center gap-1 text-sm font-medium text-neutral-700 dark:text-neutral-200">
-                <User className="h-5 w-5" />
-                {user.firstName}
+            <div className="hidden items-center gap-2 md:flex">
+              <Link to="/profile" className="flex items-center gap-2 rounded-full border border-[#eee5d9] px-3 py-2 text-sm font-semibold text-[#51463b] hover:bg-[#faf4eb]">
+                <UserRound size={16} /> {user.firstName} <ChevronDown size={14} />
               </Link>
-              <button
-                onClick={handleLogout}
-                aria-label="Log out"
-                className="text-neutral-500 hover:text-primary-600"
-              >
-                <LogOut className="h-5 w-5" />
-              </button>
+              <button onClick={handleLogout} aria-label="Log out" className="flex h-9 w-9 items-center justify-center rounded-full text-[#8c8175] hover:bg-[#f8f1e7] hover:text-[#a94f1c]"><LogOut size={17} /></button>
             </div>
-          ) : (
-            <Link to="/login" aria-label="Account" className="hidden md:block">
-              <User className="h-5 w-5 text-neutral-600 hover:text-primary-600 dark:text-neutral-300" />
-            </Link>
-          )}
-
-          <button
-            aria-label="Open menu"
-            className="md:hidden"
-            onClick={() => setMobileOpen((open) => !open)}
-          >
-            <Menu className="h-5 w-5 text-neutral-600 dark:text-neutral-300" />
+          ) : <Link to="/login" className="hidden rounded-full bg-[#713b24] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#542817] md:inline-flex">Sign in</Link>}
+          <button aria-label={mobileOpen ? 'Close menu' : 'Open menu'} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#eee5d9] text-[#594b3d] md:hidden" onClick={() => setMobileOpen((open) => !open)}>
+            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </div>
-
-      {mobileOpen && (
-        <nav className="flex flex-col gap-1 border-t border-neutral-200 px-4 py-3 md:hidden dark:border-neutral-800">
-          {navLinks.map((link) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className="rounded px-2 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              onClick={() => setMobileOpen(false)}
-            >
-              {link.label}
-            </Link>
-          ))}
-          {user?.role === 'ADMIN' && (
-            <Link
-              to="/admin"
-              className="rounded px-2 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              onClick={() => setMobileOpen(false)}
-            >
-              Admin
-            </Link>
-          )}
-          {user ? (
-            <>
-              <Link
-                to="/profile"
-                className="rounded px-2 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                onClick={() => setMobileOpen(false)}
-              >
-                Profile
-              </Link>
-              <button
-                onClick={() => {
-                  setMobileOpen(false);
-                  handleLogout();
-                }}
-                className="rounded px-2 py-2 text-left text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <Link
-              to="/login"
-              className="rounded px-2 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              onClick={() => setMobileOpen(false)}
-            >
-              Login
-            </Link>
-          )}
-        </nav>
-      )}
+      {mobileOpen && <nav className="border-t border-[#eee5d9] bg-[#fffdf9] px-4 py-4 shadow-lg md:hidden">
+        <div className="mx-auto flex max-w-6xl flex-col gap-1">
+          {navLinks.map((link) => <NavLink key={link.to} to={link.to} end={link.to === '/'} className={linkClass} onClick={() => setMobileOpen(false)}>{link.label}</NavLink>)}
+          <NavLink to="/favorites" className={linkClass} onClick={() => setMobileOpen(false)}>Favorites</NavLink>
+          {user?.role === 'ADMIN' && <NavLink to="/admin" className={linkClass} onClick={() => setMobileOpen(false)}>Admin dashboard</NavLink>}
+          {user ? <><NavLink to="/profile" className={linkClass} onClick={() => setMobileOpen(false)}>My account</NavLink><NavLink to="/orders" className={linkClass} onClick={() => setMobileOpen(false)}>My orders</NavLink><button onClick={handleLogout} className="mt-2 flex items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#9a4428] hover:bg-[#fbf0e7]"><LogOut size={16}/> Sign out</button></> : <Link to="/login" onClick={() => setMobileOpen(false)} className="mt-2 rounded-xl bg-[#713b24] px-4 py-3 text-center text-sm font-bold text-white">Sign in / Create account</Link>}
+        </div>
+      </nav>}
     </header>
   );
 }
