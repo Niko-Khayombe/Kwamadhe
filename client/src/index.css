@@ -42,3 +42,26 @@ main { min-width: 0; }
 @media (max-width: 640px) {
   .kw-shell { width: min(100% - 28px, 1160px); }
 }
+
+/* Shared customer and admin surface styling keeps every route on the same food-brand system. */
+main h1, main h2, main h3 { font-family: Georgia, "Times New Roman", serif; letter-spacing: -.035em; }
+main .border-neutral-200 { border-color: #eee5d9; }
+main .divide-neutral-200 > :not([hidden]) ~ :not([hidden]) { border-color: #eee5d9; }
+main .bg-neutral-50 { background-color: #f7f1e8; }
+main .text-neutral-500 { color: #817568; }
+main .text-neutral-400 { color: #a09486; }
+main .bg-primary-600 { background-color: #713b24; }
+main .text-primary-600 { color: #9b4d28; }
+main .border-primary-500 { border-color: #bd8050; }
+main input:not([type="radio"]):not([type="checkbox"]), main textarea, main select {
+  border-color: #e7dccd;
+  border-radius: 12px;
+  background-color: #fffdfa;
+  color: #382b21;
+}
+main input:focus, main textarea:focus, main select:focus {
+  border-color: #bd8050;
+  outline-color: #d9a66c;
+}
+main button:disabled { cursor: not-allowed; }
+main .bg-primary-600:hover { background-color: #542817; }
