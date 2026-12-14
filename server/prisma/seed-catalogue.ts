@@ -1,29 +1,35 @@
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
+const cloudinaryImage = (publicId: string) => `https://res.cloudinary.com/fqoj6v2t/image/upload/f_auto,q_auto/${publicId}`;
 
 const categories = [
-  { name: 'Kenyan Classics', imageUrl: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=700&q=80' },
-  { name: 'Grills', imageUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=700&q=80' },
-  { name: 'Main Meals', imageUrl: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=700&q=80' },
-  { name: 'Burgers', imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=700&q=80' },
-  { name: 'Sides', imageUrl: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=80' },
-  { name: 'Desserts', imageUrl: 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=700&q=80' },
-  { name: 'Drinks', imageUrl: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=700&q=80' },
+  { name: 'African', imageUrl: cloudinaryImage('kwamadhe/menu/nyama-choma-platter') },
+  { name: 'Burgers', imageUrl: cloudinaryImage('kwamadhe/menu/beef-burger') },
+  { name: 'Chicken', imageUrl: cloudinaryImage('kwamadhe/menu/quarter-chicken-chips') },
+  { name: 'Chinese', imageUrl: cloudinaryImage('kwamadhe/menu/beef-fried-rice') },
+  { name: 'Desserts', imageUrl: cloudinaryImage('kwamadhe/menu/chocolate-cake-slice') },
+  { name: 'Drinks', imageUrl: cloudinaryImage('kwamadhe/menu/fresh-passion-juice') },
+  { name: 'Grills', imageUrl: cloudinaryImage('kwamadhe/menu/nyama-choma-platter') },
+  { name: 'Indian', imageUrl: cloudinaryImage('kwamadhe/menu/chicken-tikka-masala') },
+  { name: 'Kenyan Classics', imageUrl: cloudinaryImage('kwamadhe/menu/ugali-sukuma-wiki') },
+  { name: 'Main Meals', imageUrl: cloudinaryImage('kwamadhe/menu/half-chicken-ugali') },
+  { name: 'Pizza', imageUrl: cloudinaryImage('kwamadhe/menu/margherita-pizza') },
+  { name: 'Sides', imageUrl: cloudinaryImage('kwamadhe/menu/quarter-chicken-chips') },
 ];
 
 const menu = [
   { name: 'Beef Pilau', category: 'Kenyan Classics', price: 650, description: 'Fragrant Swahili-style rice with tender beef and warming spices.', imageUrl: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=900&q=85', preparationTime: 25 },
-  { name: 'Nyama Choma Platter', category: 'Grills', price: 1200, description: 'Chargrilled beef, kachumbari and a side of your choice.', imageUrl: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=900&q=85', preparationTime: 30 },
+  { name: 'Nyama Choma Platter', category: 'Grills', price: 1200, description: 'Chargrilled beef, kachumbari and a side of your choice.', imageUrl: cloudinaryImage('kwamadhe/menu/nyama-choma-platter'), preparationTime: 30 },
   { name: 'Chicken Pilau', category: 'Kenyan Classics', price: 580, description: 'Spiced rice cooked with tender chicken and fresh herbs.', imageUrl: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=900&q=85', preparationTime: 25 },
-  { name: 'Beef Burger', category: 'Burgers', price: 550, description: 'Juicy grilled beef patty, lettuce, tomato and our house sauce.', imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=900&q=85', preparationTime: 20 },
-  { name: 'Grilled Chicken & Chips', category: 'Grills', price: 750, description: 'Herb-marinated grilled chicken served with golden chips.', imageUrl: 'https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=900&q=85', preparationTime: 25 },
-  { name: 'Ugali & Sukuma Wiki', category: 'Kenyan Classics', price: 350, description: 'A comforting Kenyan staple with freshly sautéed greens.', imageUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=900&q=85', preparationTime: 18 },
+  { name: 'Beef Burger', category: 'Burgers', price: 550, description: 'Juicy grilled beef patty, lettuce, tomato and our house sauce.', imageUrl: cloudinaryImage('kwamadhe/menu/beef-burger'), preparationTime: 20 },
+  { name: 'Grilled Chicken & Chips', category: 'Grills', price: 750, description: 'Herb-marinated grilled chicken served with golden chips.', imageUrl: cloudinaryImage('kwamadhe/menu/quarter-chicken-chips'), preparationTime: 25 },
+  { name: 'Ugali & Sukuma Wiki', category: 'Kenyan Classics', price: 350, description: 'A comforting Kenyan staple with freshly sautéed greens.', imageUrl: cloudinaryImage('kwamadhe/menu/ugali-sukuma-wiki'), preparationTime: 18 },
   { name: 'Chicken Biryani', category: 'Main Meals', price: 850, description: 'Layered basmati rice with aromatic spices and chicken.', imageUrl: 'https://images.unsplash.com/photo-1563379091339-03246963d96c?w=900&q=85', preparationTime: 30 },
   { name: 'Masala Chips', category: 'Sides', price: 280, description: 'Crispy chips tossed in a tangy house masala.', imageUrl: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=900&q=85', preparationTime: 15 },
   { name: 'Kachumbari', category: 'Sides', price: 180, description: 'Fresh tomato, onion, coriander and a squeeze of lime.', imageUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=900&q=85', preparationTime: 10 },
-  { name: 'Chocolate Cake', category: 'Desserts', price: 320, description: 'Rich chocolate cake for a sweet finish.', imageUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=900&q=85', preparationTime: 5 },
-  { name: 'Fresh Passion Juice', category: 'Drinks', price: 220, description: 'Chilled passion fruit juice, freshly blended.', imageUrl: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=900&q=85', preparationTime: 5 },
+  { name: 'Chocolate Cake', category: 'Desserts', price: 320, description: 'Rich chocolate cake for a sweet finish.', imageUrl: cloudinaryImage('kwamadhe/menu/chocolate-cake-slice'), preparationTime: 5 },
+  { name: 'Fresh Passion Juice', category: 'Drinks', price: 220, description: 'Chilled passion fruit juice, freshly blended.', imageUrl: cloudinaryImage('kwamadhe/menu/fresh-passion-juice'), preparationTime: 5 },
   { name: 'Fresh Mango Juice', category: 'Drinks', price: 220, description: 'Sweet mango juice served chilled.', imageUrl: 'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=900&q=85', preparationTime: 5 },
 ];
 
@@ -31,13 +37,15 @@ async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
   console.log('Adding the KwaMadhe Kitchen demo catalogue (idempotent; no users or orders are changed).');
 
-  const restaurant = await prisma.restaurant.findFirst({ where: { name: 'KwaMadhe Kitchen' } })
-    ?? await prisma.restaurant.create({
+  const existingRestaurant = await prisma.restaurant.findFirst({ where: { name: 'KwaMadhe Kitchen' } });
+  const restaurant = existingRestaurant
+    ? await prisma.restaurant.update({ where: { id: existingRestaurant.id }, data: { coverImageUrl: cloudinaryImage('kwamadhe/hero/kwamadhe-home-hero') } })
+    : await prisma.restaurant.create({
       data: {
         name: 'KwaMadhe Kitchen',
         description: 'Comforting Kenyan favourites, freshly prepared with love. Choose your meal, make it yours, and let us bring the good food to you.',
         logoUrl: '/favicon.svg',
-        coverImageUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1600&q=85',
+        coverImageUrl: cloudinaryImage('kwamadhe/hero/kwamadhe-home-hero'),
         location: 'Nairobi, Kenya',
         cuisineType: 'Kenyan',
         deliveryTimeMin: 25,
@@ -53,7 +61,7 @@ async function main() {
   for (const category of categories) {
     const record = await prisma.category.upsert({
       where: { name: category.name },
-      update: {},
+      update: { imageUrl: category.imageUrl },
       create: category,
     });
     categoryRecords.set(category.name, record.id);
@@ -66,7 +74,10 @@ async function main() {
       where: { name: item.name, restaurantId: restaurant.id, categoryId },
       select: { id: true },
     });
-    if (existing) continue;
+    if (existing) {
+      await prisma.food.update({ where: { id: existing.id }, data: { imageUrl: item.imageUrl } });
+      continue;
+    }
     await prisma.food.create({
       data: {
         name: item.name,

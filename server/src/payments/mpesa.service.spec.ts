@@ -10,6 +10,8 @@ describe('MpesaService', () => {
     DARAJA_SHORTCODE: '174379',
     DARAJA_PASSKEY: 'test-passkey',
     DARAJA_CALLBACK_TOKEN: 'a-long-test-callback-token',
+    DARAJA_CALLBACK_URL:
+      'https://kwamadhe-api.example.com/api/payments/mpesa/callback?token=a-long-test-callback-token',
   };
 
   const tx = {
@@ -21,7 +23,11 @@ describe('MpesaService', () => {
   };
   const prisma = {
     checkout: { findFirst: jest.fn() },
-    payment: { findUnique: jest.fn(), updateMany: jest.fn() },
+    payment: {
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+      update: jest.fn(),
+    },
     $transaction: jest.fn((callback: (client: typeof tx) => unknown) =>
       callback(tx),
     ),
@@ -166,5 +172,74 @@ describe('MpesaService', () => {
       where: { checkoutId: 'checkout-2', status: 'PENDING' },
       data: { status: 'CONFIRMED' },
     });
+  });
+
+  it('initiates an STK push with the checkout amount and normalized phone', async () => {
+    prisma.checkout.findFirst.mockResolvedValue({
+      id: 'checkout-1234567890',
+      payment: {
+        id: 'payment-3',
+        method: 'MPESA',
+        status: 'PENDING',
+        amount: 250,
+      },
+    });
+    prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+    prisma.payment.update.mockResolvedValue({
+      id: 'payment-3',
+      status: 'PROCESSING',
+      checkoutRequestId: 'ws_CO_test123',
+    });
+
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ access_token: 'access-token', expires_in: '3600' }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ResponseCode: '0',
+            ResponseDescription: 'Success. Request accepted for processing',
+            CustomerMessage: 'Success. Request accepted for processing',
+            MerchantRequestID: 'merchant-123',
+            CheckoutRequestID: 'ws_CO_test123',
+          }),
+        ),
+      );
+
+    try {
+      const result = await service.initiateCheckoutPayment(
+        'user-1',
+        'checkout-1234567890',
+        '0712345678',
+      );
+      expect(result).toEqual(
+        expect.objectContaining({
+          paymentId: 'payment-3',
+          status: 'PROCESSING',
+          checkoutRequestId: 'ws_CO_test123',
+        }),
+      );
+      const stkCall = fetchMock.mock.calls[1];
+      expect(String(stkCall[0])).toBe(
+        'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest',
+      );
+      const body = JSON.parse(String(stkCall[1]?.body));
+      expect(body).toEqual(
+        expect.objectContaining({
+          BusinessShortCode: '174379',
+          Amount: 250,
+          PartyA: '254712345678',
+          PhoneNumber: '254712345678',
+          CallBackURL: configValues.DARAJA_CALLBACK_URL,
+          AccountReference: 'KM-checkout12',
+        }),
+      );
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 });

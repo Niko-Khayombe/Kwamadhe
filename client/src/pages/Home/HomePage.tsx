@@ -7,14 +7,21 @@ import { fetchFoods } from '../../services/foodService';
 import SearchBar from '../../components/common/SearchBar';
 import FoodCard from '../../components/food/FoodCard';
 
+const cloudinaryImage = (publicId: string) => `https://res.cloudinary.com/fqoj6v2t/image/upload/f_auto,q_auto/${publicId}`;
+
 const categoryArt: Record<string, string> = {
-  'Main Meals': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=500&q=80',
-  'Kenyan Classics': 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=500&q=80',
-  'Grills': 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80',
-  'Burgers': 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&q=80',
-  'Sides': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
-  'Desserts': 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=500&q=80',
-  'Drinks': 'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=500&q=80',
+  'Main Meals': cloudinaryImage('kwamadhe/menu/half-chicken-ugali'),
+  'Kenyan Classics': cloudinaryImage('kwamadhe/menu/ugali-sukuma-wiki'),
+  'Grills': cloudinaryImage('kwamadhe/menu/nyama-choma-platter'),
+  'Burgers': cloudinaryImage('kwamadhe/menu/beef-burger'),
+  'Sides': cloudinaryImage('kwamadhe/menu/quarter-chicken-chips'),
+  'Desserts': cloudinaryImage('kwamadhe/menu/chocolate-cake-slice'),
+  'Drinks': cloudinaryImage('kwamadhe/menu/fresh-passion-juice'),
+  'Pizza': cloudinaryImage('kwamadhe/menu/margherita-pizza'),
+  'Chicken': cloudinaryImage('kwamadhe/menu/quarter-chicken-chips'),
+  'African': cloudinaryImage('kwamadhe/menu/nyama-choma-platter'),
+  'Chinese': cloudinaryImage('kwamadhe/menu/beef-fried-rice'),
+  'Indian': cloudinaryImage('kwamadhe/menu/chicken-tikka-masala'),
 };
 
 export default function HomePage() {
@@ -48,7 +55,7 @@ export default function HomePage() {
   return (
     <div className="overflow-hidden">
       <section className="relative isolate bg-[#2c2119] text-white">
-        <div className="absolute inset-0 -z-20 bg-[url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=2000&q=85')] bg-cover bg-center" />
+        <div className="absolute inset-0 -z-20 bg-cover bg-center" style={{ backgroundImage: `url(${cloudinaryImage('kwamadhe/hero/kwamadhe-home-hero')})` }} />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#21170f]/95 via-[#2b1c13]/80 to-[#2b1c13]/25" />
         <div className="kw-shell grid min-h-[560px] items-center gap-10 py-16 lg:grid-cols-[1.05fr_.95fr] lg:py-20">
           <div className="max-w-[590px]">
@@ -70,7 +77,7 @@ export default function HomePage() {
           </div>
           <div className="relative hidden h-[410px] lg:block">
             <div className="absolute right-3 top-2 h-[360px] w-[360px] overflow-hidden rounded-[46%_54%_50%_50%/48%_43%_57%_52%] border-[10px] border-white/10 shadow-2xl">
-              <img src="https://images.unsplash.com/photo-1547592180-85f173990554?w=900&q=90" alt="A freshly prepared meal" className="h-full w-full object-cover"/>
+              <img src={cloudinaryImage('kwamadhe/restaurant/kwamadhe-restaurant-story')} alt="A freshly prepared meal at KwaMadhe Kitchen" className="h-full w-full object-cover"/>
             </div>
             <div className="absolute bottom-0 left-2 rounded-2xl border border-white/15 bg-[#fffaf1] p-4 text-[#38271c] shadow-xl">
               <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f3e4cf] text-[#9c542d]"><ChefHat size={20}/></span><span><strong className="block font-serif text-lg">Made with care</strong><span className="text-xs text-[#857568]">One kitchen. Lots of flavour.</span></span></div>

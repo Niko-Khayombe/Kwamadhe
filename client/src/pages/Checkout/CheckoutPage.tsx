@@ -1,18 +1,25 @@
-import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
-import { useCart } from '../../hooks/useCart';
-import { fetchAddresses, createAddress, type Address } from '../../services/addressService';
-import { validateCoupon } from '../../services/couponService';
-import { createCheckout, type CreateCheckoutPayload } from '../../services/checkoutService';
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { useCart } from "../../hooks/useCart";
+import {
+  fetchAddresses,
+  createAddress,
+  type Address,
+} from "../../services/addressService";
+import { validateCoupon } from "../../services/couponService";
+import {
+  createCheckout,
+  type CreateCheckoutPayload,
+} from "../../services/checkoutService";
 
-type Step = 'address' | 'summary' | 'payment';
+type Step = "address" | "summary" | "payment";
 
 const PAYMENT_METHODS = [
-  { value: 'MPESA', label: 'M-Pesa' },
-  { value: 'CARD', label: 'Card' },
-  { value: 'STRIPE', label: 'Stripe' },
+  { value: "MPESA", label: "M-Pesa" },
+  { value: "CARD", label: "Card (coming soon)", disabled: true },
+  { value: "STRIPE", label: "Stripe (coming soon)", disabled: true },
 ];
 
 export default function CheckoutPage() {
@@ -20,61 +27,77 @@ export default function CheckoutPage() {
   const queryClient = useQueryClient();
   const { cart, isLoading: cartLoading } = useCart();
 
-  const [step, setStep] = useState<Step>('address');
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>("address");
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
+    null,
+  );
   const [showNewAddress, setShowNewAddress] = useState(false);
-  const [couponCode, setCouponCode] = useState('');
+  const [couponCode, setCouponCode] = useState("");
   const [appliedDiscount, setAppliedDiscount] = useState<number | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState('MPESA');
+  const [paymentMethod, setPaymentMethod] = useState("MPESA");
   const [orderError, setOrderError] = useState<string | null>(null);
 
   const { data: addresses, isLoading: addressesLoading } = useQuery({
-    queryKey: ['addresses'],
+    queryKey: ["addresses"],
     queryFn: fetchAddresses,
   });
 
   const [newAddress, setNewAddress] = useState({
-    fullName: '',
-    phone: '',
-    county: '',
-    city: '',
-    street: '',
-    buildingHouse: '',
-    deliveryInstructions: '',
+    fullName: "",
+    phone: "",
+    county: "",
+    city: "",
+    street: "",
+    buildingHouse: "",
+    deliveryInstructions: "",
   });
 
   const createAddressMutation = useMutation({
     mutationFn: createAddress,
     onSuccess: (address) => {
-      queryClient.setQueryData<Address[]>(['addresses'], (old) => [...(old ?? []), address]);
+      queryClient.setQueryData<Address[]>(["addresses"], (old) => [
+        ...(old ?? []),
+        address,
+      ]);
       setSelectedAddressId(address.id);
       setShowNewAddress(false);
     },
   });
 
-  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(
+    null,
+  );
 
   const checkoutMutation = useMutation({
-    mutationFn: ({ payload, key }: { payload: CreateCheckoutPayload; key: string }) =>
-      createCheckout(payload, key),
+    mutationFn: ({
+      payload,
+      key,
+    }: {
+      payload: CreateCheckoutPayload;
+      key: string;
+    }) => createCheckout(payload, key),
     onSuccess: (checkout) => {
-      queryClient.invalidateQueries({ queryKey: ['cart'] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.invalidateQueries({ queryKey: ['checkouts'] });
+      queryClient.invalidateQueries({ queryKey: ["cart"] });
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["checkouts"] });
       navigate(`/checkouts/${checkout.id}`);
     },
     onError: (error) => {
       if (isAxiosError(error) && error.response?.data?.message) {
         setOrderError(error.response.data.message);
       } else {
-        setOrderError('Unable to place your checkout. Please try again.');
+        setOrderError("Unable to place your checkout. Please try again.");
       }
     },
   });
 
   if (cartLoading || addressesLoading) {
-    return <p className="px-4 py-16 text-center text-sm text-neutral-500">Loading checkout…</p>;
+    return (
+      <p className="px-4 py-16 text-center text-sm text-neutral-500">
+        Loading checkout…
+      </p>
+    );
   }
 
   if (!cart || cart.items.length === 0) {
@@ -100,7 +123,7 @@ export default function CheckoutPage() {
       if (isAxiosError(error) && error.response?.data?.message) {
         setCouponError(error.response.data.message);
       } else {
-        setCouponError('Unable to apply this coupon.');
+        setCouponError("Unable to apply this coupon.");
       }
     }
   }
@@ -119,7 +142,10 @@ export default function CheckoutPage() {
     // Reuse the key for identical retries; generate a new one if checkout
     // details change after a failed attempt.
     const signature = JSON.stringify(payload);
-    if (!idempotencyRef.current || idempotencyRef.current.signature !== signature) {
+    if (
+      !idempotencyRef.current ||
+      idempotencyRef.current.signature !== signature
+    ) {
       idempotencyRef.current = {
         signature,
         key: crypto.randomUUID(),
@@ -138,14 +164,24 @@ export default function CheckoutPage() {
 
       {/* Step indicator */}
       <div className="mt-4 flex gap-4 text-sm">
-        {(['address', 'summary', 'payment'] as Step[]).map((s, i) => (
-          <span key={s} className={step === s ? 'font-semibold text-primary-600' : 'text-neutral-400'}>
-            {i + 1}. {s === 'address' ? 'Delivery' : s === 'summary' ? 'Summary' : 'Payment'}
+        {(["address", "summary", "payment"] as Step[]).map((s, i) => (
+          <span
+            key={s}
+            className={
+              step === s ? "font-semibold text-primary-600" : "text-neutral-400"
+            }
+          >
+            {i + 1}.{" "}
+            {s === "address"
+              ? "Delivery"
+              : s === "summary"
+                ? "Summary"
+                : "Payment"}
           </span>
         ))}
       </div>
 
-      {step === 'address' && (
+      {step === "address" && (
         <div className="mt-6 space-y-4">
           {addresses && addresses.length > 0 && !showNewAddress && (
             <div className="space-y-2">
@@ -154,8 +190,8 @@ export default function CheckoutPage() {
                   key={address.id}
                   className={`block cursor-pointer rounded-lg border p-3 text-sm ${
                     selectedAddressId === address.id
-                      ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/20'
-                      : 'border-neutral-200 dark:border-neutral-800'
+                      ? "border-primary-500 bg-primary-50 dark:bg-primary-950/20"
+                      : "border-neutral-200 dark:border-neutral-800"
                   }`}
                 >
                   <input
@@ -165,8 +201,8 @@ export default function CheckoutPage() {
                     checked={selectedAddressId === address.id}
                     onChange={() => setSelectedAddressId(address.id)}
                   />
-                  <span className="font-medium">{address.fullName}</span> — {address.street}, {address.city},{' '}
-                  {address.county}
+                  <span className="font-medium">{address.fullName}</span> —{" "}
+                  {address.street}, {address.city}, {address.county}
                 </label>
               ))}
               <button
@@ -185,43 +221,63 @@ export default function CheckoutPage() {
                   placeholder="Full name"
                   className="rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
                   value={newAddress.fullName}
-                  onChange={(e) => setNewAddress({ ...newAddress, fullName: e.target.value })}
+                  onChange={(e) =>
+                    setNewAddress({ ...newAddress, fullName: e.target.value })
+                  }
                 />
                 <input
                   placeholder="Phone number"
                   className="rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
                   value={newAddress.phone}
-                  onChange={(e) => setNewAddress({ ...newAddress, phone: e.target.value })}
+                  onChange={(e) =>
+                    setNewAddress({ ...newAddress, phone: e.target.value })
+                  }
                 />
                 <input
                   placeholder="County"
                   className="rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
                   value={newAddress.county}
-                  onChange={(e) => setNewAddress({ ...newAddress, county: e.target.value })}
+                  onChange={(e) =>
+                    setNewAddress({ ...newAddress, county: e.target.value })
+                  }
                 />
                 <input
                   placeholder="City"
                   className="rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
                   value={newAddress.city}
-                  onChange={(e) => setNewAddress({ ...newAddress, city: e.target.value })}
+                  onChange={(e) =>
+                    setNewAddress({ ...newAddress, city: e.target.value })
+                  }
                 />
                 <input
                   placeholder="Street"
                   className="col-span-2 rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
                   value={newAddress.street}
-                  onChange={(e) => setNewAddress({ ...newAddress, street: e.target.value })}
+                  onChange={(e) =>
+                    setNewAddress({ ...newAddress, street: e.target.value })
+                  }
                 />
                 <input
                   placeholder="Building / House (optional)"
                   className="col-span-2 rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
                   value={newAddress.buildingHouse}
-                  onChange={(e) => setNewAddress({ ...newAddress, buildingHouse: e.target.value })}
+                  onChange={(e) =>
+                    setNewAddress({
+                      ...newAddress,
+                      buildingHouse: e.target.value,
+                    })
+                  }
                 />
                 <input
                   placeholder="Delivery instructions (optional)"
                   className="col-span-2 rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
                   value={newAddress.deliveryInstructions}
-                  onChange={(e) => setNewAddress({ ...newAddress, deliveryInstructions: e.target.value })}
+                  onChange={(e) =>
+                    setNewAddress({
+                      ...newAddress,
+                      deliveryInstructions: e.target.value,
+                    })
+                  }
                 />
               </div>
               <button
@@ -229,13 +285,13 @@ export default function CheckoutPage() {
                 disabled={createAddressMutation.isPending}
                 className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {createAddressMutation.isPending ? 'Saving…' : 'Save address'}
+                {createAddressMutation.isPending ? "Saving…" : "Save address"}
               </button>
             </div>
           )}
 
           <button
-            onClick={() => setStep('summary')}
+            onClick={() => setStep("summary")}
             disabled={!selectedAddressId}
             className="w-full rounded-lg bg-primary-600 py-3 text-sm font-semibold text-white disabled:opacity-40"
           >
@@ -244,7 +300,7 @@ export default function CheckoutPage() {
         </div>
       )}
 
-      {step === 'summary' && (
+      {step === "summary" && (
         <div className="mt-6 space-y-4">
           <div className="space-y-5">
             {cart.restaurants.map((group) => (
@@ -253,8 +309,12 @@ export default function CheckoutPage() {
                 <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
                   {group.items.map((item) => (
                     <li key={item.id} className="flex justify-between py-2">
-                      <span>{item.quantity} × {item.food.name}</span>
-                      <span>KES {(item.food.price * item.quantity).toLocaleString()}</span>
+                      <span>
+                        {item.quantity} × {item.food.name}
+                      </span>
+                      <span>
+                        KES {(item.food.price * item.quantity).toLocaleString()}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -300,7 +360,9 @@ export default function CheckoutPage() {
           </div>
           {couponError && <p className="text-xs text-red-600">{couponError}</p>}
           {appliedDiscount !== null && (
-            <p className="text-xs text-green-600">Coupon applied — KES {appliedDiscount.toLocaleString()} off.</p>
+            <p className="text-xs text-green-600">
+              Coupon applied — KES {appliedDiscount.toLocaleString()} off.
+            </p>
           )}
 
           <div className="space-y-1 border-t border-neutral-200 pt-3 text-sm dark:border-neutral-800">
@@ -329,7 +391,7 @@ export default function CheckoutPage() {
           </div>
 
           <button
-            onClick={() => setStep('payment')}
+            onClick={() => setStep("payment")}
             className="w-full rounded-lg bg-primary-600 py-3 text-sm font-semibold text-white"
           >
             Continue to payment
@@ -337,7 +399,7 @@ export default function CheckoutPage() {
         </div>
       )}
 
-      {step === 'payment' && (
+      {step === "payment" && (
         <div className="mt-6 space-y-4">
           <div className="space-y-2">
             {PAYMENT_METHODS.map((method) => (
@@ -345,8 +407,8 @@ export default function CheckoutPage() {
                 key={method.value}
                 className={`block cursor-pointer rounded-lg border p-3 text-sm ${
                   paymentMethod === method.value
-                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/20'
-                    : 'border-neutral-200 dark:border-neutral-800'
+                    ? "border-primary-500 bg-primary-50 dark:bg-primary-950/20"
+                    : "border-neutral-200 dark:border-neutral-800"
                 }`}
               >
                 <input
@@ -354,6 +416,7 @@ export default function CheckoutPage() {
                   name="payment"
                   className="mr-2"
                   checked={paymentMethod === method.value}
+                  disabled={Boolean(method.disabled)}
                   onChange={() => setPaymentMethod(method.value)}
                 />
                 {method.label}
@@ -361,9 +424,10 @@ export default function CheckoutPage() {
             ))}
           </div>
           <p className="text-xs text-neutral-400">
-            Placing your checkout creates one payment for all restaurant orders. Payment is only marked paid once the
-            gateway's webhook confirms it server-side — wire up real Stripe/M-Pesa credentials to complete that
-            connection.
+            Placing your checkout creates one payment for all restaurant orders.
+            For M-Pesa, the next screen lets you send a Safaricom STK prompt.
+            Payment is marked paid only after the server verifies the callback.
+            Card and Stripe payments are not enabled yet.
           </p>
 
           {orderError && <p className="text-sm text-red-600">{orderError}</p>}
@@ -373,7 +437,9 @@ export default function CheckoutPage() {
             disabled={checkoutMutation.isPending}
             className="w-full rounded-lg bg-primary-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {checkoutMutation.isPending ? 'Placing checkout…' : `Place order — KES ${total.toLocaleString()}`}
+            {checkoutMutation.isPending
+              ? "Placing checkout…"
+              : `Place order — KES ${total.toLocaleString()}`}
           </button>
         </div>
       )}

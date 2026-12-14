@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isAxiosError } from "axios";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -33,7 +34,11 @@ export default function CheckoutConfirmationPage() {
   });
 
   const mpesaMutation = useMutation({
-    mutationFn: () => initiateMpesaPayment(id!, phoneNumber),
+    mutationFn: () =>
+      initiateMpesaPayment(
+        id!,
+        phoneNumber.trim() || checkout?.address.phone || "",
+      ),
     onSuccess: async (result) => {
       setPaymentMessage(
         result.customerMessage ??
@@ -44,9 +49,13 @@ export default function CheckoutConfirmationPage() {
     },
     onError: (error) => {
       const message =
-        error instanceof Error
-          ? error.message
-          : "Could not start M-Pesa payment. Please try again.";
+        isAxiosError(error) && error.response?.data?.message
+          ? Array.isArray(error.response.data.message)
+            ? error.response.data.message.join(", ")
+            : error.response.data.message
+          : error instanceof Error
+            ? error.message
+            : "Could not start M-Pesa payment. Please try again.";
       setPaymentMessage(message);
     },
   });
@@ -131,7 +140,8 @@ export default function CheckoutConfirmationPage() {
         {checkout.payment?.status !== "PAID" && (
           <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
             Your payment is not yet confirmed. It will be marked as paid only
-            after the payment provider's verification webhook confirms it.
+            after Safaricom's M-Pesa callback and server-side verification
+            succeed.
           </p>
         )}
 
@@ -163,7 +173,8 @@ export default function CheckoutConfirmationPage() {
                 onClick={() => mpesaMutation.mutate()}
                 disabled={
                   mpesaMutation.isPending ||
-                  checkout.payment.status === "PROCESSING"
+                  checkout.payment.status === "PROCESSING" ||
+                  !(phoneNumber.trim() || checkout.address.phone || "").trim()
                 }
                 className="mt-3 w-full rounded-lg bg-primary-600 px-4 py-3 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
