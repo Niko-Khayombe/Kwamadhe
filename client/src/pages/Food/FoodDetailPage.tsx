@@ -52,7 +52,7 @@ export default function FoodDetailPage() {
 
   return (
     <section className="mx-auto max-w-4xl px-4 py-10">
-      <Link to="/restaurants" className="text-sm text-primary-600 hover:underline">
+      <Link to="/" className="text-sm text-primary-600 hover:underline">
         ← Back to restaurants
       </Link>
 

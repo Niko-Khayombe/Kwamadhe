@@ -28,9 +28,9 @@ export default function CartPage() {
     return (
       <section className="mx-auto max-w-md px-4 py-16 text-center">
         <h1 className="text-xl font-semibold">Your cart is empty</h1>
-        <p className="mt-2 text-sm text-neutral-500">Browse restaurants and add something delicious.</p>
-        <Link to="/restaurants" className="mt-4 inline-block rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white">
-          Browse restaurants
+        <p className="mt-2 text-sm text-neutral-500">Explore our menu and add something delicious.</p>
+        <Link to="/" className="mt-4 inline-block rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white">
+          Explore our menu
         </Link>
       </section>
     );
@@ -102,7 +102,7 @@ export default function CartPage() {
 
             <div className="mt-3 space-y-1 rounded-lg bg-neutral-50 p-3 text-sm dark:bg-neutral-900">
               <div className="flex justify-between text-neutral-500">
-                <span>Restaurant subtotal</span>
+                <span>KwaMadhe subtotal</span>
                 <span>KES {group.subtotal.toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-neutral-500">
@@ -114,7 +114,7 @@ export default function CartPage() {
                 <span>KES {group.deliveryFee.toLocaleString()}</span>
               </div>
               <div className="flex justify-between border-t border-neutral-200 pt-2 font-semibold dark:border-neutral-700">
-                <span>Restaurant total</span>
+                <span>Order total</span>
                 <span>KES {group.total.toLocaleString()}</span>
               </div>
             </div>

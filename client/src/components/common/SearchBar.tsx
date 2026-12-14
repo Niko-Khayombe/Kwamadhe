@@ -9,14 +9,17 @@ interface SearchBarProps {
 
 export default function SearchBar({ placeholder = 'Search…', onSearch, debounceMs = 350 }: SearchBarProps) {
   const [value, setValue] = useState('');
+  const hasInteracted = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
+    // Do not fire an empty search on mount. The previous behaviour caused the
+    // homepage hero search to navigate away before the visitor could use it.
+    if (!hasInteracted.current) return;
     clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => onSearch(value), debounceMs);
+    timeoutRef.current = setTimeout(() => onSearch(value.trim()), debounceMs);
     return () => clearTimeout(timeoutRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, onSearch, debounceMs]);
 
   return (
     <div className="relative">
@@ -24,9 +27,10 @@ export default function SearchBar({ placeholder = 'Search…', onSearch, debounc
       <input
         type="search"
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => { hasInteracted.current = true; setValue(e.target.value); }}
         placeholder={placeholder}
-        className="w-full rounded-full border border-neutral-300 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-primary-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900"
+        aria-label={placeholder}
+        className="w-full rounded-full border border-neutral-300 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-primary-500 focus:outline-none"
       />
     </div>
   );

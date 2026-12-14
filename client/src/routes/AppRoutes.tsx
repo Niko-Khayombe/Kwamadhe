@@ -1,10 +1,8 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
 import ProtectedRoute from './ProtectedRoute';
 import HomePage from '../pages/Home/HomePage';
-import RestaurantsPage from '../pages/Restaurants/RestaurantsPage';
-import RestaurantDetailPage from '../pages/Restaurants/RestaurantDetailPage';
 import FoodDetailPage from '../pages/Food/FoodDetailPage';
 import FavoritesPage from '../pages/Favorites/FavoritesPage';
 import CartPage from '../pages/Cart/CartPage';
@@ -16,8 +14,6 @@ import ProfilePage from '../pages/Profile/ProfilePage';
 import LoginPage from '../pages/Auth/LoginPage';
 import RegisterPage from '../pages/Auth/RegisterPage';
 
-// Admin pages pull in recharts and are only ever visited by admins — lazy
-// loading keeps that weight out of the bundle every regular customer downloads.
 const AdminLayout = lazy(() => import('../layouts/AdminLayout'));
 const AdminDashboardPage = lazy(() => import('../pages/Admin/AdminDashboardPage'));
 const AdminUsersPage = lazy(() => import('../pages/Admin/AdminUsersPage'));
@@ -37,15 +33,15 @@ export default function AppRoutes() {
     <Routes>
       <Route element={<MainLayout />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/restaurants" element={<RestaurantsPage />} />
-        <Route path="/restaurants/:id" element={<RestaurantDetailPage />} />
+        <Route path="/menu" element={<HomePage />} />
+        {/* Legacy marketplace URLs now lead to the single KwaMadhe storefront. */}
+        <Route path="/restaurants" element={<Navigate to="/" replace />} />
+        <Route path="/restaurants/:id" element={<Navigate to="/" replace />} />
         <Route path="/food/:id" element={<FoodDetailPage />} />
         <Route path="/favorites" element={<FavoritesPage />} />
         <Route path="/cart" element={<CartPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
-
-        {/* Requires a logged-in user */}
         <Route element={<ProtectedRoute />}>
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/checkouts/:id" element={<CheckoutConfirmationPage />} />
@@ -53,16 +49,8 @@ export default function AppRoutes() {
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
-
-        {/* Requires a logged-in ADMIN user */}
         <Route element={<ProtectedRoute requireAdmin />}>
-          <Route
-            element={
-              <Suspense fallback={<AdminFallback />}>
-                <AdminLayout />
-              </Suspense>
-            }
-          >
+          <Route element={<Suspense fallback={<AdminFallback />}><AdminLayout /></Suspense>}>
             <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/admin/restaurants" element={<AdminRestaurantsPage />} />

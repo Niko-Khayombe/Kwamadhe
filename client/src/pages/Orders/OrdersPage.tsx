@@ -28,7 +28,7 @@ export default function OrdersPage() {
       <div className="px-4 py-16 text-center">
         <h1 className="text-xl font-semibold">No orders yet</h1>
         <p className="mt-2 text-sm text-neutral-500">Your order history will show up here.</p>
-        <Link to="/restaurants" className="mt-4 inline-block rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white">
+        <Link to="/" className="mt-4 inline-block rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white">
           Browse restaurants
         </Link>
       </div>

@@ -1,0 +1,10 @@
+{
+  "name": "KwaMadhe Kitchen",
+  "short_name": "KwaMadhe",
+  "description": "Freshly prepared food and local flavour.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf8f2",
+  "theme_color": "#713b24",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

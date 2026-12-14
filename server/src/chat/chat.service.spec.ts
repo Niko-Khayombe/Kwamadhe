@@ -3,81 +3,96 @@ import { ConfigService } from '@nestjs/config';
 import { ChatService } from './chat.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { FoodsService } from '../foods/foods.service';
-import { RestaurantsService } from '../restaurants/restaurants.service';
-
-// Mock the Anthropic SDK so tests never make a real network call — we're
-// testing our tool-execution logic, not Anthropic's API.
-const mockCreate = jest.fn();
-jest.mock('@anthropic-ai/sdk', () => {
-  return jest.fn().mockImplementation(() => ({
-    messages: { create: mockCreate },
-  }));
-});
 
 describe('ChatService', () => {
   let service: ChatService;
   let prisma: { order: { findMany: jest.Mock; findFirst: jest.Mock } };
+  let foods: { findAll: jest.Mock };
+  const mockFetch = jest.fn();
 
   beforeEach(async () => {
-    mockCreate.mockReset();
+    mockFetch.mockReset();
+    global.fetch = mockFetch as unknown as typeof fetch;
     prisma = { order: { findMany: jest.fn(), findFirst: jest.fn() } };
-
+    foods = { findAll: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ChatService,
-        { provide: ConfigService, useValue: { getOrThrow: () => 'test-api-key' } },
+        { provide: ConfigService, useValue: { get: (key: string) => key === 'OPENROUTER_API_KEY' ? 'test-openrouter-key' : undefined } },
         { provide: PrismaService, useValue: prisma },
-        { provide: FoodsService, useValue: { findAll: jest.fn() } },
-        { provide: RestaurantsService, useValue: { findAll: jest.fn() } },
+        { provide: FoodsService, useValue: foods },
       ],
     }).compile();
-
     service = module.get<ChatService>(ChatService);
   });
 
-  it('returns the assistant text directly when no tool call is needed', async () => {
-    mockCreate.mockResolvedValue({
-      stop_reason: 'end_turn',
-      content: [{ type: 'text', text: 'Hi there!' }],
+  function openRouterResponse(message: Record<string, unknown>, ok = true) {
+    mockFetch.mockResolvedValue({
+      ok,
+      status: ok ? 200 : 401,
+      json: async () => ({ choices: [{ message }] }),
     });
+  }
 
+  it('sends chat messages to OpenRouter and returns assistant text', async () => {
+    openRouterResponse({ role: 'assistant', content: 'Welcome to KwaMadhe Kitchen!' });
     const reply = await service.sendMessage([{ role: 'user', content: 'hello' }]);
-    expect(reply).toBe('Hi there!');
+    expect(reply).toBe('Welcome to KwaMadhe Kitchen!');
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://openrouter.ai/api/v1/chat/completions',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ Authorization: 'Bearer test-openrouter-key' }),
+      }),
+    );
   });
 
-  it('tells a guest to log in when they ask about orders, without querying the database', async () => {
-    mockCreate
+  it('asks guests to sign in for order history without querying customer data', async () => {
+    mockFetch
       .mockResolvedValueOnce({
-        stop_reason: 'tool_use',
-        content: [{ type: 'tool_use', id: 'call-1', name: 'get_my_orders', input: {} }],
+        ok: true, status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'get_my_orders', arguments: '{}' } }] } }] }),
       })
       .mockResolvedValueOnce({
-        stop_reason: 'end_turn',
-        content: [{ type: 'text', text: 'You need to log in to check your orders.' }],
+        ok: true, status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: 'Please sign in to check your orders.' } }] }),
       });
-
-    const reply = await service.sendMessage([{ role: 'user', content: "what's my order status" }], undefined);
-
-    expect(reply).toBe('You need to log in to check your orders.');
+    const reply = await service.sendMessage([{ role: 'user', content: 'show my orders' }]);
+    expect(reply).toBe('Please sign in to check your orders.');
     expect(prisma.order.findMany).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
   it('scopes order lookups to the requesting user only', async () => {
     prisma.order.findMany.mockResolvedValue([]);
-    mockCreate
+    mockFetch
       .mockResolvedValueOnce({
-        stop_reason: 'tool_use',
-        content: [{ type: 'tool_use', id: 'call-1', name: 'get_my_orders', input: {} }],
+        ok: true, status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'get_my_orders', arguments: '{}' } }] } }] }),
       })
       .mockResolvedValueOnce({
-        stop_reason: 'end_turn',
-        content: [{ type: 'text', text: 'You have no recent orders.' }],
+        ok: true, status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: 'There are no orders yet.' } }] }),
       });
-
     await service.sendMessage([{ role: 'user', content: 'show my orders' }], 'user-42');
-
     expect(prisma.order.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: 'user-42' } }),
     );
+  });
+
+  it('uses menu search tool results rather than inventing dishes', async () => {
+    foods.findAll.mockResolvedValue({ items: [{ name: 'Chicken Pilau', description: 'Spiced rice', price: 550, rating: 4.8, isAvailable: true }] });
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true, status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: null, tool_calls: [{ id: 'food-1', type: 'function', function: { name: 'search_foods', arguments: '{"query":"pilau"}' } }] } }] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true, status: 200,
+        json: async () => ({ choices: [{ message: { role: 'assistant', content: 'Chicken Pilau is KES 550.' } }] }),
+      });
+    const reply = await service.sendMessage([{ role: 'user', content: 'Do you have pilau?' }]);
+    expect(reply).toContain('KES 550');
+    expect(foods.findAll).toHaveBeenCalledWith(expect.objectContaining({ search: 'pilau' }));
   });
 });
