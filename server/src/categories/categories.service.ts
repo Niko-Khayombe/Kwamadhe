@@ -1,4 +1,8 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
 import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
@@ -8,7 +12,10 @@ export class CategoriesService {
   constructor(private readonly prisma: PrismaService) {}
 
   findAll() {
-    return this.prisma.category.findMany({ orderBy: { name: 'asc' } });
+    return this.prisma.category.findMany({
+      where: { foods: { some: { isAvailable: true } } },
+      orderBy: { name: 'asc' },
+    });
   }
 
   async findOne(id: string) {
@@ -23,7 +30,10 @@ export class CategoriesService {
     try {
       return await this.prisma.category.create({ data: dto });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         throw new ConflictException('A category with this name already exists');
       }
       throw error;
@@ -35,7 +45,10 @@ export class CategoriesService {
     try {
       return await this.prisma.category.update({ where: { id }, data: dto });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         throw new ConflictException('A category with this name already exists');
       }
       throw error;
