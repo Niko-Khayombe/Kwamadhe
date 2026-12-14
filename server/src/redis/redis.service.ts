@@ -9,22 +9,67 @@ export class RedisService implements OnModuleDestroy {
   public readonly client: Redis;
 
   constructor(private readonly configService: ConfigService) {
-    const url = this.configService.get<string>('REDIS_URL');
-    if (!url) {
+    const rawUrl = this.configService.get<string>('REDIS_URL');
+    if (!rawUrl?.trim()) {
       throw new Error('Missing required environment variable: REDIS_URL');
     }
-    this.client = new Redis(url);
-    this.client.on('error', (err) =>
-      this.logger.error(`Redis error: ${err.message}`),
-    );
+
+    // Vercel environment values are sometimes pasted with surrounding quotes.
+    // Remove those (and an encoded trailing quote) without ever logging the URL.
+    const url = rawUrl
+      .trim()
+      .replace(/^['"]|['"]$/g, '')
+      .replace(/%22$/i, '');
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      throw new Error('REDIS_URL must be a valid redis:// or rediss:// URL');
+    }
+    if (
+      !['redis:', 'rediss:'].includes(parsedUrl.protocol) ||
+      !parsedUrl.hostname
+    ) {
+      throw new Error('REDIS_URL must be a valid redis:// or rediss:// URL');
+    }
+
+    this.client = new Redis(url, {
+      connectTimeout: 5_000,
+      maxRetriesPerRequest: 1,
+      retryStrategy: (times) => Math.min(times * 250, 2_000),
+    });
+    this.client.on('error', (err) => {
+      const code =
+        'code' in err && typeof err.code === 'string' ? err.code : 'UNKNOWN';
+      // Do not log err.message: ioredis can include the full credential-bearing URL.
+      this.logger.error(
+        `Redis connection error (${code}); check REDIS_URL and Redis availability.`,
+      );
+    });
   }
 
   private namespacedKey(key: string): string {
     return `${this.keyPrefix}${key}`;
   }
 
+  async ping(): Promise<string> {
+    return this.client.ping();
+  }
+
   async get(key: string): Promise<string | null> {
     return this.client.get(this.namespacedKey(key));
+  }
+
+  /** Best-effort cache read. Critical auth operations must continue using get(). */
+  async getCache(key: string): Promise<string | null> {
+    try {
+      return await this.get(key);
+    } catch {
+      this.logger.warn(
+        'Redis cache read unavailable; continuing without cache.',
+      );
+      return null;
+    }
   }
 
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
@@ -37,8 +82,34 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
+  /** Best-effort cache write. Critical auth operations must continue using set(). */
+  async setCache(
+    key: string,
+    value: string,
+    ttlSeconds?: number,
+  ): Promise<void> {
+    try {
+      await this.set(key, value, ttlSeconds);
+    } catch {
+      this.logger.warn(
+        'Redis cache write unavailable; continuing without cache.',
+      );
+    }
+  }
+
   async del(key: string): Promise<void> {
     await this.client.del(this.namespacedKey(key));
+  }
+
+  /** Best-effort cache invalidation. Expiring cache entries bound stale data. */
+  async delCache(key: string): Promise<void> {
+    try {
+      await this.del(key);
+    } catch {
+      this.logger.warn(
+        'Redis cache invalidation unavailable; cached data will expire by TTL.',
+      );
+    }
   }
 
   /**
@@ -60,7 +131,7 @@ export class RedisService implements OnModuleDestroy {
     return result === 'OK';
   }
 
-  async onModuleDestroy() {
+  onModuleDestroy() {
     this.client.disconnect();
   }
 }

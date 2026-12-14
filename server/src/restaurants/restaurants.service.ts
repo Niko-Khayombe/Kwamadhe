@@ -26,7 +26,7 @@ export class RestaurantsService {
     // Simple invalidation: list pages are short-lived (60s) so we only need to
     // clear the detail cache immediately; list cache expires on its own.
     if (id) {
-      await this.redis.del(`restaurant:${id}`);
+      await this.redis.delCache(`restaurant:${id}`);
     }
   }
 
@@ -35,7 +35,7 @@ export class RestaurantsService {
     const limit = query.limit ?? 20;
     const cacheKey = `restaurants:list:${page}:${limit}:${query.search ?? ''}:${query.cuisineType ?? ''}`;
 
-    const cached = await this.redis.get(cacheKey);
+    const cached = await this.redis.getCache(cacheKey);
     if (cached) {
       return JSON.parse(cached);
     }
@@ -69,7 +69,7 @@ export class RestaurantsService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
-    await this.redis.set(
+    await this.redis.setCache(
       cacheKey,
       JSON.stringify(transformDecimals(result)),
       LIST_CACHE_TTL_SECONDS,
@@ -79,7 +79,7 @@ export class RestaurantsService {
 
   async findOne(id: string) {
     const cacheKey = `restaurant:${id}`;
-    const cached = await this.redis.get(cacheKey);
+    const cached = await this.redis.getCache(cacheKey);
     if (cached) {
       return JSON.parse(cached);
     }
@@ -94,7 +94,7 @@ export class RestaurantsService {
       throw new NotFoundException('Restaurant not found');
     }
 
-    await this.redis.set(
+    await this.redis.setCache(
       cacheKey,
       JSON.stringify(transformDecimals(restaurant)),
       DETAIL_CACHE_TTL_SECONDS,

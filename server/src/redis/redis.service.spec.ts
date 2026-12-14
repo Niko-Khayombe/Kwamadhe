@@ -1,5 +1,4 @@
 import { ConfigService } from '@nestjs/config';
-import Redis from 'ioredis';
 import { RedisService } from './redis.service';
 
 jest.mock('ioredis', () => {
@@ -75,6 +74,26 @@ describe('RedisService', () => {
     expect(client.del).toHaveBeenCalledWith('kwamadhe:restaurant:123');
   });
 
+  it('falls back to a cache miss when Redis cache reads fail', async () => {
+    client.get.mockRejectedValue(new Error('Redis unavailable'));
+
+    await expect(service.getCache('restaurants:list:1:20')).resolves.toBeNull();
+  });
+
+  it('does not fail the request when a best-effort cache write fails', async () => {
+    client.set.mockRejectedValue(new Error('Redis unavailable'));
+
+    await expect(
+      service.setCache('restaurants:list:1:20', '{}', 60),
+    ).resolves.toBeUndefined();
+  });
+
+  it('does not fail the request when best-effort cache invalidation fails', async () => {
+    client.del.mockRejectedValue(new Error('Redis unavailable'));
+
+    await expect(service.delCache('restaurant:123')).resolves.toBeUndefined();
+  });
+
   it('atomically claims a namespaced idempotency key', async () => {
     client.set.mockResolvedValue('OK');
 
@@ -99,8 +118,8 @@ describe('RedisService', () => {
     );
   });
 
-  it('disconnects the Redis client during module destruction', async () => {
-    await service.onModuleDestroy();
+  it('disconnects the Redis client during module destruction', () => {
+    service.onModuleDestroy();
 
     expect(client.disconnect).toHaveBeenCalledTimes(1);
   });

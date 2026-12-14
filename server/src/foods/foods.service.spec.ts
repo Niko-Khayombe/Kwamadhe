@@ -30,7 +30,9 @@ describe('FoodsService authorization', () => {
   };
 
   const redis = {
-    del: jest.fn(),
+    getCache: jest.fn(),
+    setCache: jest.fn(),
+    delCache: jest.fn(),
   };
 
   const memberships = {
@@ -75,7 +77,7 @@ describe('FoodsService authorization', () => {
     expect(tx.food.create).toHaveBeenCalledWith({
       data: createDto,
     });
-    expect(redis.del).toHaveBeenCalledWith('restaurant:restaurant-1');
+    expect(redis.delCache).toHaveBeenCalledWith('restaurant:restaurant-1');
   });
 
   it('does not create food when menu permission is denied', async () => {
@@ -86,7 +88,7 @@ describe('FoodsService authorization', () => {
     );
 
     expect(tx.food.create).not.toHaveBeenCalled();
-    expect(redis.del).not.toHaveBeenCalled();
+    expect(redis.delCache).not.toHaveBeenCalled();
   });
 
   it('authorizes updates using the food actual restaurant ID', async () => {
@@ -117,7 +119,7 @@ describe('FoodsService authorization', () => {
       where: { id: 'food-1' },
       data: dto,
     });
-    expect(redis.del).toHaveBeenCalledWith('restaurant:actual-restaurant');
+    expect(redis.delCache).toHaveBeenCalledWith('restaurant:actual-restaurant');
   });
 
   it('does not update food if it disappears before the transaction re-check', async () => {
@@ -132,7 +134,7 @@ describe('FoodsService authorization', () => {
     ).rejects.toThrow(NotFoundException);
 
     expect(tx.food.update).not.toHaveBeenCalled();
-    expect(redis.del).not.toHaveBeenCalled();
+    expect(redis.delCache).not.toHaveBeenCalled();
   });
 
   it('does not delete food if its restaurant association changes before the transaction re-check', async () => {
@@ -150,7 +152,7 @@ describe('FoodsService authorization', () => {
     );
 
     expect(tx.food.delete).not.toHaveBeenCalled();
-    expect(redis.del).not.toHaveBeenCalled();
+    expect(redis.delCache).not.toHaveBeenCalled();
   });
 
   it('does not update food when menu permission is denied', async () => {
@@ -165,7 +167,7 @@ describe('FoodsService authorization', () => {
     ).rejects.toThrow(ForbiddenException);
 
     expect(tx.food.update).not.toHaveBeenCalled();
-    expect(redis.del).not.toHaveBeenCalled();
+    expect(redis.delCache).not.toHaveBeenCalled();
   });
 
   it('returns not found when updating a nonexistent food item', async () => {
@@ -203,7 +205,7 @@ describe('FoodsService authorization', () => {
     expect(tx.food.delete).toHaveBeenCalledWith({
       where: { id: 'food-1' },
     });
-    expect(redis.del).toHaveBeenCalledWith('restaurant:actual-restaurant');
+    expect(redis.delCache).toHaveBeenCalledWith('restaurant:actual-restaurant');
   });
 
   it('does not delete food when menu permission is denied', async () => {
@@ -218,7 +220,7 @@ describe('FoodsService authorization', () => {
     );
 
     expect(tx.food.delete).not.toHaveBeenCalled();
-    expect(redis.del).not.toHaveBeenCalled();
+    expect(redis.delCache).not.toHaveBeenCalled();
   });
 
   it('returns not found when deleting a nonexistent food item', async () => {

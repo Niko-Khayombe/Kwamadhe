@@ -99,12 +99,16 @@ A floating assistant (bottom-right on every page) that can recommend food/restau
 - Duplicate order submissions are blocked via a unique `Idempotency-Key`-backed constraint
 - Helmet + scoped CORS + rate limiting (global 100/min, 5/min on login & register) + strict DTO validation (`whitelist`, `forbidNonWhitelisted`) on every endpoint
 
+## Payment provider status
+
+The current payment module creates pending payment records and accepts a generic HMAC-SHA256 webhook. It is not yet a provider-specific live payment integration: no M-Pesa Daraja, Pesapal, Stripe, or other provider checkout initiation and callback verification has been completed. Do not accept real customer payments until a provider is selected, its official signature/callback flow is implemented, and sandbox end-to-end tests pass. `PAYMENT_SECRET_KEY` is currently not consumed by the backend.
+
 ## Deployment
 
-**Database:** Provision Postgres on Neon, Supabase, or Render, and set `DATABASE_URL`.
+**Database:** Provision Postgres on Neon, Supabase, or Render, and set both `DATABASE_URL` (runtime connection) and `DIRECT_URL` (direct/unpooled connection used by Prisma migrations). Keep both values in the hosting environment; never commit real connection strings.
 
 **Backend (Render/Railway):**
-1. Set all vars from `server/.env.example` in the platform's environment settings (real values, not the placeholders)
+1. Set all vars from `server/.env.example` in the platform's environment settings (real values, not the placeholders), including `DATABASE_URL` and `DIRECT_URL`
 2. Build command: `npm install && npx prisma generate && npx prisma migrate deploy`
 3. Start command: `npm run start:prod`
 4. Point the platform's health check at `/health`
@@ -133,7 +137,7 @@ npm run test            # unit tests
 npm run start:prod      # production server
 ```
 
-## Build phases (all complete)
+## Build phase status
 
 1. ✅ Project scaffolding (client + server)
 2. ✅ Prisma database schema
@@ -141,7 +145,7 @@ npm run start:prod      # production server
 4. ✅ Restaurants, categories, foods
 5. ✅ Cart
 6. ✅ Checkout & orders
-7. ✅ Payments
+7. ⚠️ Payment records and generic webhook scaffold complete; provider-specific live payments remain
 8. ✅ Order tracking & reviews & favorites
 9. ✅ Admin dashboard
 10. ✅ Testing, security hardening, performance, deployment prep

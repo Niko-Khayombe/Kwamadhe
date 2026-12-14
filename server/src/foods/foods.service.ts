@@ -35,7 +35,7 @@ export class FoodsService {
   }
 
   private async invalidateRestaurantDetailCache(restaurantId: string) {
-    await this.redis.del(`restaurant:${restaurantId}`);
+    await this.redis.delCache(`restaurant:${restaurantId}`);
   }
 
   async findAll(query: FoodQueryDto) {
@@ -43,7 +43,7 @@ export class FoodsService {
     const limit = query.limit ?? 20;
     const cacheKey = `foods:list:${JSON.stringify(query)}`;
 
-    const cached = await this.redis.get(cacheKey);
+    const cached = await this.redis.getCache(cacheKey);
     if (cached) {
       return JSON.parse(cached);
     }
@@ -106,7 +106,7 @@ export class FoodsService {
       limit,
       totalPages: Math.ceil(total / limit),
     };
-    await this.redis.set(
+    await this.redis.setCache(
       cacheKey,
       JSON.stringify(transformDecimals(result)),
       LIST_CACHE_TTL_SECONDS,

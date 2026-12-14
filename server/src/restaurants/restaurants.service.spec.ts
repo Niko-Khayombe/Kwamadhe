@@ -23,7 +23,9 @@ describe('RestaurantsService authorization', () => {
   };
 
   const redis = {
-    del: jest.fn(),
+    getCache: jest.fn(),
+    setCache: jest.fn(),
+    delCache: jest.fn(),
   };
 
   const memberships = {
@@ -64,7 +66,7 @@ describe('RestaurantsService authorization', () => {
       where: { id: 'restaurant-1' },
       data: dto,
     });
-    expect(redis.del).toHaveBeenCalledWith('restaurant:restaurant-1');
+    expect(redis.delCache).toHaveBeenCalledWith('restaurant:restaurant-1');
   });
 
   it('does not update a restaurant when permission is denied', async () => {
@@ -75,6 +77,6 @@ describe('RestaurantsService authorization', () => {
     ).rejects.toThrow(ForbiddenException);
 
     expect(tx.restaurant.update).not.toHaveBeenCalled();
-    expect(redis.del).not.toHaveBeenCalled();
+    expect(redis.delCache).not.toHaveBeenCalled();
   });
 });
