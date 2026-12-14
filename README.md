@@ -23,7 +23,7 @@ kwamadhe/
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 24+ (the CI workflow and lockfile dependencies are tested on Node 24)
 - A PostgreSQL database (e.g. [Neon](https://neon.tech))
 - A Redis instance
 - A Cloudinary account
@@ -37,7 +37,7 @@ npm install
 cp .env.example .env   # fill in DATABASE_URL, CLOUDINARY_*, REDIS_URL, JWT_SECRET, PAYMENT_WEBHOOK_SECRET, ANTHROPIC_API_KEY
 npx prisma generate
 npx prisma migrate dev --name init
-npx prisma db seed
+npx prisma db seed  # idempotent demo data; production is blocked unless explicitly opted in
 npm run start:dev
 ```
 
@@ -73,14 +73,14 @@ CI (`.github/workflows/ci.yml`) runs lint + test + build for both apps on every 
 
 | Role     | Email                  | Password        |
 |----------|-------------------------|------------------|
-| Admin    | admin@kwamadhe.co.ke    | Admin@12345      |
-| Customer | asha@example.com        | Customer@12345   |
+| Admin    | admin@kwamadhe.co.ke    | Admin@12345 (local demo only) |
+| Customer | asha@example.com        | Customer@12345 (local demo only) |
 
 Demo coupons: `WELCOME10` (10% off, KES 500 min), `FREESHIP` (KES 150 off, KES 1000 min).
 
 ## Environment variables
 
-See `server/.env.example` and `client/.env.example`. Never commit real `.env` files — secrets (DB, Cloudinary, Redis, JWT, payment webhook) stay server-side only.
+See `server/.env.example` and `client/.env.example`. Never commit real `.env` files — secrets (DB, Cloudinary, Redis, JWT, payment webhook) stay server-side only. The demo seed is idempotent and refuses to run in production unless `ALLOW_DEMO_SEED=true`, `SEED_ADMIN_PASSWORD`, and `SEED_CUSTOMER_PASSWORD` are explicitly configured.
 
 ## Chat widget
 
