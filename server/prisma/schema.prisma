@@ -311,12 +311,18 @@ model OrderItem {
 }
 
 model Payment {
-  id          String        @id @default(uuid())
-  status      PaymentStatus @default(PENDING)
-  amount      Decimal       @db.Decimal(10, 2)
-  method      String // e.g. "STRIPE", "MPESA", "CARD"
-  providerRef String? // gateway transaction/reference id
-  paidAt      DateTime?
+  id                 String        @id @default(uuid())
+  status             PaymentStatus @default(PENDING)
+  amount             Decimal       @db.Decimal(10, 2)
+  method             String // e.g. "STRIPE", "MPESA", "CARD"
+  providerRef        String? // gateway transaction/reference id
+  checkoutRequestId  String?       @unique
+  merchantRequestId  String?
+  mpesaReceiptNumber String?       @unique
+  resultCode         Int?
+  resultDescription  String?
+  phoneNumber        String?
+  paidAt             DateTime?
 
   orderId String? @unique
   order   Order?  @relation(fields: [orderId], references: [id], onDelete: Cascade)

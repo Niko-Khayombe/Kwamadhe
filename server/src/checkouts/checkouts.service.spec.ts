@@ -124,9 +124,7 @@ describe('CheckoutsService', () => {
     tx.payment.create.mockResolvedValue({});
     tx.cartItem.deleteMany.mockResolvedValue({ count: 2 });
 
-    service = new CheckoutsService(
-      prisma as unknown as PrismaService,
-    );
+    service = new CheckoutsService(prisma as unknown as PrismaService);
   });
 
   describe('findOne', () => {
@@ -158,25 +156,19 @@ describe('CheckoutsService', () => {
       const findFirst = jest.fn().mockResolvedValue(null);
       (service as any).prisma.checkout.findFirst = findFirst;
 
-      await expect(
-        service.findOne('user-2', 'checkout-1'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('user-2', 'checkout-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
   it('creates separate restaurant orders and one combined payment', async () => {
-    const result = await service.create(
-      'user-1',
-      dto,
-      idempotencyKey,
-    );
+    const result = await service.create('user-1', dto, idempotencyKey);
 
     expect(result).toEqual(checkoutResult);
     expect(tx.order.create).toHaveBeenCalledTimes(2);
 
-    const orderCalls = tx.order.create.mock.calls.map(
-      ([args]) => args.data,
-    );
+    const orderCalls = tx.order.create.mock.calls.map(([args]) => args.data);
 
     expect(orderCalls).toEqual(
       expect.arrayContaining([
@@ -223,14 +215,42 @@ describe('CheckoutsService', () => {
     });
   });
 
+  it('rounds each M-Pesa restaurant order to whole KES without changing the combined total', async () => {
+    const fractionalCart = {
+      ...cart,
+      items: [
+        { ...cart.items[0], food: { ...cart.items[0].food, price: 100.25 } },
+        { ...cart.items[1], food: { ...cart.items[1].food, price: 200.25 } },
+      ],
+    };
+    tx.cart.findUnique.mockResolvedValue(fractionalCart);
+    const expectedCheckout = {
+      ...checkoutResult,
+      subtotal: 400.5,
+      total: 531,
+      payment: { ...checkoutResult.payment, amount: 531 },
+    };
+    tx.checkout.findUniqueOrThrow.mockResolvedValue(expectedCheckout);
+
+    const result = await service.create('user-1', dto, idempotencyKey);
+
+    expect(result).toEqual(expectedCheckout);
+    const orderData = tx.order.create.mock.calls.map(([args]) => args.data);
+    expect(orderData.map((order) => order.total)).toEqual([251, 280]);
+    expect(tx.payment.create).toHaveBeenCalledWith({
+      data: {
+        checkoutId: 'checkout-1',
+        amount: 531,
+        method: 'MPESA',
+        status: 'PENDING',
+      },
+    });
+  });
+
   it('returns an existing checkout for the same idempotency key', async () => {
     prisma.checkout.findUnique.mockResolvedValue(checkoutResult);
 
-    const result = await service.create(
-      'user-1',
-      dto,
-      idempotencyKey,
-    );
+    const result = await service.create('user-1', dto, idempotencyKey);
 
     expect(result).toEqual(checkoutResult);
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -239,11 +259,7 @@ describe('CheckoutsService', () => {
   it('rechecks idempotency inside the transaction before reading the cart', async () => {
     tx.checkout.findUnique.mockResolvedValue(checkoutResult);
 
-    const result = await service.create(
-      'user-1',
-      dto,
-      idempotencyKey,
-    );
+    const result = await service.create('user-1', dto, idempotencyKey);
 
     expect(result).toEqual(checkoutResult);
     expect(tx.cart.findUnique).not.toHaveBeenCalled();
@@ -258,9 +274,9 @@ describe('CheckoutsService', () => {
       userId: 'another-user',
     });
 
-    await expect(
-      service.create('user-1', dto, idempotencyKey),
-    ).rejects.toThrow(ConflictException);
+    await expect(service.create('user-1', dto, idempotencyKey)).rejects.toThrow(
+      ConflictException,
+    );
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -278,11 +294,7 @@ describe('CheckoutsService', () => {
           callback(tx),
       );
 
-    const result = await service.create(
-      'user-1',
-      dto,
-      idempotencyKey,
-    );
+    const result = await service.create('user-1', dto, idempotencyKey);
 
     expect(result).toEqual(checkoutResult);
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
@@ -296,9 +308,9 @@ describe('CheckoutsService', () => {
 
     prisma.$transaction.mockRejectedValue(conflict);
 
-    await expect(
-      service.create('user-1', dto, idempotencyKey),
-    ).rejects.toThrow('Transaction failed due to a write conflict or deadlock');
+    await expect(service.create('user-1', dto, idempotencyKey)).rejects.toThrow(
+      'Transaction failed due to a write conflict or deadlock',
+    );
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(3);
   });
@@ -309,9 +321,9 @@ describe('CheckoutsService', () => {
       items: [],
     });
 
-    await expect(
-      service.create('user-1', dto, idempotencyKey),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.create('user-1', dto, idempotencyKey)).rejects.toThrow(
+      BadRequestException,
+    );
 
     expect(tx.checkout.create).not.toHaveBeenCalled();
     expect(tx.order.create).not.toHaveBeenCalled();
@@ -324,9 +336,9 @@ describe('CheckoutsService', () => {
       userId: 'another-user',
     });
 
-    await expect(
-      service.create('user-1', dto, idempotencyKey),
-    ).rejects.toThrow(NotFoundException);
+    await expect(service.create('user-1', dto, idempotencyKey)).rejects.toThrow(
+      NotFoundException,
+    );
 
     expect(tx.checkout.create).not.toHaveBeenCalled();
   });
@@ -345,9 +357,9 @@ describe('CheckoutsService', () => {
       ],
     });
 
-    await expect(
-      service.create('user-1', dto, idempotencyKey),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.create('user-1', dto, idempotencyKey)).rejects.toThrow(
+      BadRequestException,
+    );
 
     expect(tx.checkout.create).not.toHaveBeenCalled();
     expect(tx.order.create).not.toHaveBeenCalled();
@@ -367,9 +379,9 @@ describe('CheckoutsService', () => {
       ],
     });
 
-    await expect(
-      service.create('user-1', dto, idempotencyKey),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.create('user-1', dto, idempotencyKey)).rejects.toThrow(
+      BadRequestException,
+    );
 
     expect(tx.checkout.create).not.toHaveBeenCalled();
     expect(tx.order.create).not.toHaveBeenCalled();
@@ -401,9 +413,7 @@ describe('CheckoutsService', () => {
       data: { timesUsed: { increment: 1 } },
     });
 
-    const orderCalls = tx.order.create.mock.calls.map(
-      ([args]) => args.data,
-    );
+    const orderCalls = tx.order.create.mock.calls.map(([args]) => args.data);
 
     expect(orderCalls).toEqual(
       expect.arrayContaining([

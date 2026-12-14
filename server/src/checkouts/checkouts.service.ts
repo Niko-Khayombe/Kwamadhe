@@ -304,6 +304,27 @@ export class CheckoutsService {
                 });
               }
 
+              // Daraja STK Push accepts whole KES amounts. Round each restaurant
+              // order independently and include the sub-shilling adjustment in
+              // its tax total so checkout, order, and payment totals stay equal.
+              if (dto.paymentMethod === 'MPESA') {
+                for (const group of restaurantGroups) {
+                  const groupTotalBeforeRounding =
+                    group.subtotalCents -
+                    group.discountCents +
+                    group.taxCents +
+                    group.deliveryFeeCents;
+                  const roundedGroupTotal =
+                    Math.round(groupTotalBeforeRounding / 100) * 100;
+                  group.taxCents +=
+                    roundedGroupTotal - groupTotalBeforeRounding;
+                }
+                taxCents = restaurantGroups.reduce(
+                  (total, group) => total + group.taxCents,
+                  0,
+                );
+              }
+
               const totalCents =
                 subtotalCents - discountCents + taxCents + deliveryFeeCents;
 

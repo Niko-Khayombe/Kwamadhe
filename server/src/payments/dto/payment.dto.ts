@@ -4,6 +4,7 @@ import {
   MinLength,
   IsEnum,
   IsOptional,
+  MaxLength,
 } from 'class-validator';
 import { PaymentStatus } from '@prisma/client';
 
@@ -43,4 +44,11 @@ export class AdminUpdatePaymentStatusDto {
   @IsOptional()
   @IsString()
   providerRef?: string;
+}
+
+export class InitiateMpesaPaymentDto {
+  @IsString()
+  @MinLength(9)
+  @MaxLength(16)
+  phoneNumber: string;
 }

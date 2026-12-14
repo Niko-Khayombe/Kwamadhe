@@ -1,7 +1,7 @@
-import { apiClient } from './apiClient';
-import type { ApiResponse, PaymentStatus } from '../types';
-import type { FullOrder } from './orderService';
-import type { Address } from './addressService';
+import { apiClient } from "./apiClient";
+import type { ApiResponse, PaymentStatus } from "../types";
+import type { FullOrder } from "./orderService";
+import type { Address } from "./addressService";
 
 export interface CheckoutPayment {
   id: string;
@@ -9,6 +9,9 @@ export interface CheckoutPayment {
   method: string;
   status: PaymentStatus;
   providerRef?: string | null;
+  mpesaReceiptNumber?: string | null;
+  checkoutRequestId?: string | null;
+  resultDescription?: string | null;
   paidAt?: string | null;
 }
 
@@ -38,14 +41,35 @@ export async function createCheckout(
   idempotencyKey: string,
 ): Promise<Checkout> {
   const { data } = await apiClient.post<ApiResponse<Checkout>>(
-    '/checkouts',
+    "/checkouts",
     payload,
-    { headers: { 'Idempotency-Key': idempotencyKey } },
+    { headers: { "Idempotency-Key": idempotencyKey } },
   );
   return data.data;
 }
 
 export async function fetchCheckout(id: string): Promise<Checkout> {
-  const { data } = await apiClient.get<ApiResponse<Checkout>>(`/checkouts/${id}`);
+  const { data } = await apiClient.get<ApiResponse<Checkout>>(
+    `/checkouts/${id}`,
+  );
+  return data.data;
+}
+
+export interface MpesaInitiation {
+  paymentId: string;
+  status: PaymentStatus;
+  checkoutRequestId: string | null;
+  customerMessage?: string;
+  message?: string;
+}
+
+export async function initiateMpesaPayment(
+  checkoutId: string,
+  phoneNumber: string,
+): Promise<MpesaInitiation> {
+  const { data } = await apiClient.post<ApiResponse<MpesaInitiation>>(
+    `/payments/checkout/${checkoutId}/mpesa`,
+    { phoneNumber },
+  );
   return data.data;
 }
